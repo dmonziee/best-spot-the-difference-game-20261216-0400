@@ -1,8 +1,5 @@
-// Twin Lanterns — sound, synthesized live with WebAudio.
-//
-// No audio files: every chime, buzz and the soft evening pad underneath are
-// oscillators shaped by envelopes. The context starts on the first click or
-// key press, as browsers require, and M or the Sound button silences it all.
+// Twin Lanterns — WebAudio-synthesized sound (no audio files); context
+// starts on first gesture, M / Sound button mutes.
 
 'use strict';
 
@@ -13,7 +10,6 @@ const audioState = {
   ambientNodes: null,
 };
 
-/** Create the audio context on first use; safe to call on every gesture. */
 function audioEnsure() {
   if (audioState.ctx) {
     if (audioState.ctx.state === 'suspended') audioState.ctx.resume();
@@ -32,7 +28,6 @@ function audioEnsure() {
   return audioState.ctx;
 }
 
-/** Mute or unmute everything at the master gain. */
 function audioSetMuted(muted) {
   audioState.muted = muted;
   if (audioState.master && audioState.ctx) {
@@ -40,7 +35,6 @@ function audioSetMuted(muted) {
   }
 }
 
-/** One enveloped oscillator note. */
 function playTone(freq, startIn, duration, type, peak, glideTo) {
   const ctx = audioEnsure();
   if (!ctx) return;
@@ -59,7 +53,6 @@ function playTone(freq, startIn, duration, type, peak, glideTo) {
   osc.stop(t0 + duration + 0.05);
 }
 
-/** A bright two-note chime when a difference is found; rises with the streak. */
 function playFindSound(streak) {
   const base = 659.25 * Math.pow(2, Math.min(streak, 8) / 24);
   playTone(base, 0, 0.34, 'sine', 0.22);
@@ -67,24 +60,20 @@ function playFindSound(streak) {
   playTone(base * 2, 0.07, 0.3, 'triangle', 0.07);
 }
 
-/** A low, soft buzz for a wrong click. */
 function playMistakeSound() {
   playTone(164.8, 0, 0.24, 'triangle', 0.16, 130.8);
   playTone(82.4, 0, 0.24, 'sine', 0.1);
 }
 
-/** A gentle ping when a hint rings a hiding place. */
 function playHintSound() {
   playTone(1046.5, 0, 0.5, 'sine', 0.13);
   playTone(1568, 0.12, 0.55, 'sine', 0.08);
 }
 
-/** A tiny wooden click for buttons. */
 function playClickSound() {
   playTone(880, 0, 0.07, 'triangle', 0.08, 660);
 }
 
-/** A short rising arpeggio when a scene is completed. */
 function playLevelCompleteSound() {
   const notes = [523.25, 659.25, 783.99, 1046.5];
   notes.forEach((freq, i) => {
@@ -93,7 +82,6 @@ function playLevelCompleteSound() {
   });
 }
 
-/** A warmer, longer phrase for finishing all three scenes. */
 function playWinSound() {
   const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5];
   notes.forEach((freq, i) => {
@@ -104,10 +92,7 @@ function playWinSound() {
   playTone(392, 0.28, 1.5, 'triangle', 0.08);
 }
 
-/**
- * A barely-there evening pad: two slow-breathing detuned triangles through a
- * low-pass filter. Starts once, runs under the whole game.
- */
+/** Ambient pad; starts once. */
 function audioStartAmbient() {
   const ctx = audioEnsure();
   if (!ctx || audioState.ambientNodes) return;

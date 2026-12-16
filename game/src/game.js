@@ -1,9 +1,5 @@
-// Twin Lanterns — spot the difference. Two panels, the original and its
-// changed twin; click a difference in either and a ring marks both. Six
-// scenes, three difficulties, combo scoring, accuracy, best times, a
-// magnifier lens and keyboard crosshair (arrows/WASD + Enter).
-// Screenshot modes (?shot=cover|title|scene2|scene4|scene5|scene6|win) set
-// up fixed, deterministic states for the entry's screenshots.
+// Lumi's Twin Lanterns: story journey, Blink Compare, Race vs Nox, album,
+// difficulties, combo, best times, magnifier, keyboard. Shots are deterministic.
 
 'use strict';
 
@@ -13,8 +9,6 @@ const PANEL_LEFT = { x: 16, y: 40 };
 const PANEL_RIGHT = { x: 632, y: 40 };
 const FIND_POINTS = 100;
 const PAR_SECONDS = [210, 210, 240, 210, 240, 240];
-// Difficulty rules: active difference subset, hints, penalties, score
-// multiplier and (Expert) a countdown that only gates the time bonus.
 const DIFFICULTIES = {
   casual: { label: 'Casual', hints: 5, penalty: 10, hintCost: 50, mult: 1,
     subset: [0, 1, 3, 4, 6, 7, 9], blurb: '7 differences · 5 hints · gentle' },
@@ -31,108 +25,43 @@ lensCanvas.width = PANEL_W;
 lensCanvas.height = PANEL_H;
 
 const game = {
-  mode: 'title', // title | playing | paused | levelDone | win
-  sceneIndex: 0,
-  playAll: true,
-  found: new Set(),
-  foundAt: new Map(), // diff index -> scene-time of the find
-  score: 0,
-  scoreAtSceneStart: 0,
-  elapsed: 0,
-  totalElapsed: 0,
-  mistakes: 0,
-  totalMistakes: 0,
-  totalFinds: 0,
-  hintsLeft: 3,
-  hintsUsed: 0,
-  streak: 0,
-  bestCombo: 1,
-  lastCombo: 1,
-  difficulty: 'classic',
-  best: {}, // 'sceneId:difficulty' -> best seconds
-  runStats: [], // per-scene {stars, time, accuracy} this run
-  magnifier: false,
-  sceneTime: 0,
-  lastFrameAt: 0,
-  shake: 0,
-  mistakeMarks: [],
-  hintRing: null,
-  floaters: [],
-  sparkles: [],
-  confetti: [],
-  hover: null,
-  crosshair: { panel: 0, x: PANEL_W / 2, y: PANEL_H / 2, visible: false },
-  stars: [],
-  shotMode: null,
-  frozenTime: null,
+  mode: 'title', playMode: 'journey', blink: false, album: new Set(),
+  rivalFound: 0, rivalTimer: 0, rivalNext: 12, raceWins: 0,
+  sceneIndex: 0, playAll: true, found: new Set(), foundAt: new Map(),
+  score: 0, scoreAtSceneStart: 0, elapsed: 0, totalElapsed: 0,
+  mistakes: 0, totalMistakes: 0, totalFinds: 0, hintsLeft: 3, hintsUsed: 0,
+  streak: 0, bestCombo: 1, lastCombo: 1, difficulty: 'classic', best: {},
+  runStats: [], magnifier: false, sceneTime: 0, lastFrameAt: 0, shake: 0,
+  mistakeMarks: [], hintRing: null, floaters: [], sparkles: [], confetti: [],
+  hover: null, crosshair: { panel: 0, x: PANEL_W / 2, y: PANEL_H / 2, visible: false },
+  stars: [], shotMode: null, frozenTime: null,
 };
 
 const els = {};
-for (const id of [
-  'hud-scene-label', 'hud-scene-name', 'hud-found', 'hud-score', 'hud-time',
-  'hud-time-label', 'hud-combo', 'hud-combo-chip', 'hud-accuracy', 'hud-hints',
-  'btn-hint', 'btn-zoom', 'btn-pause', 'btn-sound', 'btn-restart', 'btn-menu',
-  'overlay-title', 'overlay-pause', 'overlay-level', 'overlay-win',
-  'title-subtitle', 'difficulty-select', 'level-select', 'btn-play-all',
-  'btn-resume', 'btn-pause-restart', 'btn-pause-menu', 'level-done-title',
-  'level-stars', 'level-stat-time', 'level-stat-accuracy',
-  'level-stat-mistakes', 'level-stat-bonus', 'level-stat-score',
-  'level-stat-best', 'btn-next-level', 'btn-level-menu', 'win-subtitle',
-  'win-stars', 'win-breakdown', 'win-stat-score', 'win-stat-time',
-  'win-stat-accuracy', 'win-stat-combo', 'win-stat-difficulty',
-  'win-stat-hints', 'btn-win-again', 'btn-win-menu', 'progress-dots',
-  'status-line',
-]) {
-  els[id] = document.getElementById(id);
-}
-
-/* Helpers */
+document.querySelectorAll('[id]').forEach((el) => { els[el.id] = el; });
 
 function formatTime(seconds) {
   const whole = Math.floor(seconds);
   return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
 }
-
-function currentScene() {
-  return SCENES[game.sceneIndex];
-}
-
-/** The active difficulty's rule set. */
+function currentScene() { return SCENES[game.sceneIndex]; }
 function diff() { return DIFFICULTIES[game.difficulty]; }
-
-/** Indices of the differences in play (Casual plays a subset of seven). */
 function activeIndices(scene) {
   const all = (scene || currentScene()).differences.map((d, i) => i);
   return diff().subset ? diff().subset.filter((i) => i < all.length) : all;
 }
-
-function remainingCount() {
-  return activeIndices().length - game.found.size;
-}
-
-/** Combo multiplier from the current find streak, capped at ×5. */
+function remainingCount() { return activeIndices().length - game.found.size; }
 function comboMult() { return Math.min(5, 1 + Math.floor(game.streak / 2)); }
-
-/** Accuracy percentage for a finds/mistakes pair. */
 function accuracyPct(finds, mistakes) {
   return finds + mistakes === 0 ? 100 : Math.round(100 * finds / (finds + mistakes));
 }
-
-/** HUD clock text: elapsed, or Expert's countdown to the bonus deadline. */
 function timeText() {
-  return diff().countdown
-    ? formatTime(Math.max(0, diff().countdown - game.elapsed))
-    : formatTime(game.elapsed);
+  return formatTime(diff().countdown
+    ? Math.max(0, diff().countdown - game.elapsed) : game.elapsed);
 }
-
-/** localStorage key for a scene's best time at the current difficulty. */
 function bestKey(scene) { return scene.id + ':' + game.difficulty; }
+function setStatus(html) { els['status-line'].innerHTML = html; }
 
-function setStatus(html) {
-  els['status-line'].innerHTML = html;
-}
-
-/** Stars, best times and difficulty, kept between visits when allowed. */
 function loadPrefs() {
   game.stars = SCENES.map(() => 0);
   try {
@@ -149,7 +78,10 @@ function loadPrefs() {
     }
     const saved = window.localStorage.getItem('twin-lanterns-difficulty');
     if (DIFFICULTIES[saved]) game.difficulty = saved;
+    const mode = window.localStorage.getItem('twin-lanterns-mode');
+    if (mode === 'race' || mode === 'journey') game.playMode = mode;
   } catch (err) { /* storage unavailable: records live for this visit only */ }
+  game.album = albumLoad();
 }
 
 function savePrefs() {
@@ -158,6 +90,8 @@ function savePrefs() {
     window.localStorage.setItem('twin-lanterns-stars', JSON.stringify(game.stars));
     window.localStorage.setItem('twin-lanterns-best', JSON.stringify(game.best));
     window.localStorage.setItem('twin-lanterns-difficulty', game.difficulty);
+    window.localStorage.setItem('twin-lanterns-mode', game.playMode);
+    albumSave(game.album);
   } catch (err) { /* see loadPrefs */ }
 }
 
@@ -167,6 +101,74 @@ function starsMarkup(count, total) {
     html += i < count ? '★' : '<span class="dim">★</span>';
   }
   return html;
+}
+
+function albumTotal() {
+  return SCENES.reduce((sum, scene) => sum + scene.differences.length, 0);
+}
+
+function updateRaceBar() {
+  const total = activeIndices().length;
+  const show = game.playMode === 'race' && game.mode !== 'title';
+  els['race-bar-wrap'].classList.toggle('hidden', !show);
+  els['rival-fill'].style.width =
+    (total ? 100 * game.rivalFound / total : 0) + '%';
+  els['rival-count'].textContent =
+    RIVAL_NAME + ' ' + game.rivalFound + '/' + total;
+}
+
+function buildPills(id, items, current, cls, onPick) {
+  els[id].innerHTML = '';
+  for (const [key, label, blurb] of items) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = cls + (key === current ? ' selected' : '');
+    button.setAttribute('aria-pressed', String(key === current));
+    button.innerHTML = label + '<small>' + blurb + '</small>';
+    button.addEventListener('click', () => {
+      audioEnsure(); playClickSound(); onPick(key);
+    });
+    els[id].appendChild(button);
+  }
+}
+function buildModeSelect() {
+  buildPills('mode-select', [
+    ['journey', 'Journey', 'story with ' + GUIDE_NAME],
+    ['race', 'Race ' + RIVAL_NAME, 'rival finds too'],
+  ], game.playMode, 'mode-btn', (key) => {
+    game.playMode = key;
+    savePrefs(); buildModeSelect(); updateHud();
+    els['btn-play-all'].textContent = key === 'race'
+      ? 'Race ' + RIVAL_NAME + ' through ' + SCENES.length + ' scenes'
+      : 'Begin ' + GUIDE_NAME + "'s journey";
+  });
+}
+
+function openAlbum() {
+  renderAlbum(game.album, SCENES);
+  els['overlay-album'].classList.remove('hidden');
+}
+function closeAlbum() { els['overlay-album'].classList.add('hidden'); }
+
+function toggleBlink() {
+  if (game.mode !== 'playing' && game.mode !== 'paused') return;
+  game.blink = !game.blink;
+  setStatus(game.blink
+    ? '<strong>Blink Compare on.</strong> The original ghosts over its twin — changes pop.'
+    : 'Blink Compare off. The twins sit side by side again.');
+  updateHud();
+}
+
+function loseRace() {
+  game.mode = 'lose';
+  game.blink = false;
+  els['lose-text'].textContent = RIVAL_NAME + ' found all ' +
+    activeIndices().length + ' first. You ringed ' + game.found.size +
+    '. ' + GUIDE_NAME + ' says: blink, breathe, and race again.';
+  hideOverlays();
+  els['overlay-lose'].classList.remove('hidden');
+  setStatus('<strong>' + RIVAL_NAME + ' wins this scene.</strong> Retry to take it back.');
+  updateHud();
 }
 
 /* Scene flow, difficulty select, scene cards */
@@ -188,124 +190,101 @@ function startScene(index) {
   game.confetti = [];
   game.hover = null;
   game.magnifier = false;
+  game.blink = false;
+  game.rivalFound = 0;
+  game.rivalTimer = 0;
+  game.rivalNext = raceInterval(game.difficulty, index);
   game.crosshair.visible = false;
   game.scoreAtSceneStart = game.score;
   game.snap = { score: game.score, totalElapsed: game.totalElapsed,
     totalFinds: game.totalFinds, totalMistakes: game.totalMistakes,
-    hintsUsed: game.hintsUsed, bestCombo: game.bestCombo };
+    hintsUsed: game.hintsUsed, bestCombo: game.bestCombo,
+    raceWins: game.raceWins };
   game.mode = 'playing';
   hideOverlays();
   buildProgressDots();
   updateHud();
-  setStatus('Scene ' + (index + 1) + ' of ' + SCENES.length + ' · ' + diff().label +
-    ' — <strong>' + currentScene().name + '</strong>. ' +
-    activeIndices().length + ' differences are hiding.');
+  setStatus('<strong>' + GUIDE_NAME + ':</strong> ' + storyLine(index, 'intro') +
+    (game.playMode === 'race'
+      ? ' <strong>' + RIVAL_NAME + ' is hunting too.</strong>' : ''));
   canvas.focus({ preventScroll: true });
 }
 
 function startRun(playAll, fromScene) {
-  if (game.shotMode) {
-    game.shotMode = null;
-    game.frozenTime = null;
-    loadPrefs();
-  }
-  game.playAll = playAll;
-  game.score = 0;
-  game.totalElapsed = 0;
-  game.totalMistakes = 0;
-  game.totalFinds = 0;
-  game.hintsUsed = 0;
-  game.bestCombo = 1;
-  game.runStats = [];
+  if (game.shotMode) { game.shotMode = null; game.frozenTime = null; loadPrefs(); }
+  Object.assign(game, { playAll, score: 0, totalElapsed: 0, totalMistakes: 0,
+    totalFinds: 0, hintsUsed: 0, bestCombo: 1, raceWins: 0, blink: false,
+    runStats: [] });
   startScene(fromScene || 0);
 }
 
 function showTitle() {
-  game.mode = 'title';
-  game.sceneIndex = 0;
-  game.found = new Set();
-  game.foundAt = new Map();
-  game.hintRing = null;
-  game.mistakeMarks = [];
-  game.score = 0;
-  game.elapsed = 0;
-  game.mistakes = 0;
-  game.streak = 0;
-  game.hintsLeft = diff().hints;
-  game.magnifier = false;
-  game.hover = null;
+  Object.assign(game, { mode: 'title', sceneIndex: 0, found: new Set(),
+    foundAt: new Map(), hintRing: null, mistakeMarks: [], score: 0,
+    elapsed: 0, mistakes: 0, streak: 0, hintsLeft: diff().hints,
+    magnifier: false, blink: false, rivalFound: 0, hover: null });
   els['title-subtitle'].textContent =
-    'A spot-the-difference hunt in ' + SCENES.length + ' lamplit scenes';
-  els['btn-play-all'].textContent = 'Play all ' + SCENES.length + ' scenes';
+    'Help ' + GUIDE_NAME + ' relight six twin lanterns, one changed picture at a time';
+  els['story-text'].textContent = GUIDE_NAME +
+    ': “Every lantern has a twin, and every twin is hiding changes. Walk with me.”';
+  els['btn-play-all'].textContent = game.playMode === 'race'
+    ? 'Race ' + RIVAL_NAME + ' through ' + SCENES.length + ' scenes'
+    : 'Begin ' + GUIDE_NAME + "'s journey";
+  els['btn-album'].textContent = 'Difference Album · ' +
+    albumCount(game.album) + '/' + albumTotal();
   buildDifficultySelect();
+  buildModeSelect();
   buildLevelSelect();
+  const chapter = game.stars.findIndex((s) => s < 3);
+  renderJourney(game.stars, chapter < 0 ? SCENES.length - 1 : chapter);
   hideOverlays();
   els['overlay-title'].classList.remove('hidden');
   buildProgressDots();
   updateHud();
-  setStatus('Find every difference hiding between the two pictures.');
+  setStatus('<strong>' + GUIDE_NAME + ':</strong> Blink with B, race ' +
+    RIVAL_NAME + ', and journal every difference you find.');
 }
 
 function hideOverlays() {
-  for (const id of ['overlay-title', 'overlay-pause', 'overlay-level', 'overlay-win']) {
+  for (const id of ['overlay-title', 'overlay-pause', 'overlay-level',
+    'overlay-win', 'overlay-album', 'overlay-lose']) {
     els[id].classList.add('hidden');
   }
 }
 
-/** Difficulty pills on the title screen; the choice persists. */
 function buildDifficultySelect() {
-  els['difficulty-select'].innerHTML = '';
-  for (const key of Object.keys(DIFFICULTIES)) {
-    const rule = DIFFICULTIES[key];
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'diff-btn' + (key === game.difficulty ? ' selected' : '');
-    button.setAttribute('aria-pressed', String(key === game.difficulty));
-    button.innerHTML = rule.label + '<small>' + rule.blurb + '</small>';
-    button.addEventListener('click', () => {
-      audioEnsure();
-      playClickSound();
+  buildPills('difficulty-select',
+    Object.entries(DIFFICULTIES).map(([k, r]) => [k, r.label, r.blurb]),
+    game.difficulty, 'diff-btn', (key) => {
       game.difficulty = key;
       game.hintsLeft = diff().hints;
-      savePrefs();
-      buildDifficultySelect();
-      buildLevelSelect();
-      updateHud();
+      savePrefs(); buildDifficultySelect(); buildLevelSelect(); updateHud();
     });
-    els['difficulty-select'].appendChild(button);
-  }
 }
 
-/** Scene cards with live painted previews, stars and best times. */
 function buildLevelSelect() {
   els['level-select'].innerHTML = '';
   SCENES.forEach((scene, i) => {
     const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'level-card';
+    button.type = 'button'; button.className = 'level-card';
     const preview = document.createElement('canvas');
-    preview.width = 148;
-    preview.height = 111;
+    preview.width = 148; preview.height = 111;
     const pctx = preview.getContext('2d');
     pctx.scale(148 / PANEL_W, 111 / PANEL_H);
     scene.paint(pctx, 0, 2.5);
     const best = game.best[bestKey(scene)];
     const info = document.createElement('span');
     info.innerHTML =
-      '<span class="level-num">Scene ' + (i + 1) + ' · ' +
+      '<span class="level-num">Chapter ' + (i + 1) + ' · ' +
       activeIndices(scene).length + ' diffs</span>' +
       '<span class="level-name">' + scene.name + '</span>' +
       '<span class="level-tag">' + scene.tagline + '</span>' +
       '<span class="level-stars">' + starsMarkup(game.stars[i] || 0, 3) + '</span>' +
       '<span class="level-meta">Best ' + (best != null ? formatTime(best) : '—') +
       ' · ' + diff().label + '</span>';
-    button.appendChild(preview);
-    button.appendChild(info);
+    button.append(preview, info);
     button.addEventListener('click', () => {
-      audioEnsure();
-      audioStartAmbient();
-      playClickSound();
-      startRun(false, i);
+      audioEnsure(); audioStartAmbient(); playClickSound(); startRun(false, i);
     });
     els['level-select'].appendChild(button);
   });
@@ -320,11 +299,10 @@ function buildProgressDots() {
   }
 }
 
-/** Refresh every HUD chip from the game state. */
 function updateHud() {
   const scene = currentScene();
   els['hud-scene-label'].textContent = 'Scene ' + (game.sceneIndex + 1) +
-    ' · ' + diff().label;
+    ' · ' + diff().label + (game.playMode === 'race' ? ' · Race' : '');
   els['hud-scene-name'].textContent = scene.name;
   els['hud-found'].textContent = game.found.size + ' of ' +
     activeIndices().length + ' found · ' + remainingCount() + ' remain';
@@ -347,14 +325,15 @@ function updateHud() {
   els['hud-hints'].textContent =
     '●'.repeat(game.hintsLeft) + '○'.repeat(Math.max(0, diff().hints - game.hintsLeft));
   els['btn-hint'].disabled = game.mode !== 'playing' || game.hintsLeft <= 0;
-  els['btn-zoom'].classList.toggle('primary', game.magnifier);
-  els['btn-zoom'].setAttribute('aria-pressed', String(game.magnifier));
+  for (const [id, on] of [['btn-blink', game.blink], ['btn-zoom', game.magnifier]]) {
+    els[id].classList.toggle('primary', on);
+    els[id].setAttribute('aria-pressed', String(on));
+  }
+  els['btn-blink'].disabled = game.mode !== 'playing' && game.mode !== 'paused';
   els['btn-pause'].textContent = game.mode === 'paused' ? 'Resume' : 'Pause';
+  updateRaceBar();
 }
 
-/* Marking, combo scoring, hints, completion */
-
-/* Click/crosshair mark: nearest active unfound difference, else a mistake. */
 function markAt(panel, x, y) {
   if (game.mode !== 'playing') return;
   const diffs = currentScene().differences;
@@ -376,6 +355,9 @@ function markAt(panel, x, y) {
     const combo = comboMult(); // streak before this find
     game.streak += 1;
     game.totalFinds += 1;
+    const journaled = !game.shotMode &&
+      albumRecord(game.album, currentScene().id, best);
+    if (journaled) savePrefs();
     game.bestCombo = Math.max(game.bestCombo, combo);
     const points = Math.round(FIND_POINTS * combo * diff().mult);
     game.score += points;
@@ -391,6 +373,7 @@ function markAt(panel, x, y) {
     } else {
       setStatus('<strong>Found!</strong> ' + diffs[best].label +
         (combo > 1 ? ' <strong>Combo ×' + combo + '!</strong>' : '') +
+        (journaled ? ' Album ' + albumCount(game.album) + '/' + albumTotal() + '.' : '') +
         ' <strong>' + remainingCount() + ' remain.</strong>');
     }
   } else {
@@ -437,13 +420,18 @@ function useHint() {
   updateHud();
 }
 
-/** Fill the win screen: per-scene rows plus run totals. */
 function showWin() {
   game.mode = 'win';
   const totalStars = SCENES.reduce((sum, scene, i) =>
     sum + ((game.runStats[i] || {}).stars ?? game.stars[i] ?? 0), 0);
   els['win-subtitle'].textContent = 'You found every difference in all ' +
-    SCENES.length + ' scenes on ' + diff().label + '.';
+    SCENES.length + ' scenes on ' + diff().label +
+    (game.playMode === 'race'
+      ? ' and outran ' + RIVAL_NAME + ' in ' + game.raceWins + '/' +
+        SCENES.length + ' scenes.' : '.');
+  els['win-story'].textContent = GUIDE_NAME +
+    ': “The last twin lantern is lit. Album ' + albumCount(game.album) +
+    '/' + albumTotal() + ' — every change now has a name.”';
   els['win-stars'].innerHTML = starsMarkup(totalStars, 3 * SCENES.length) +
     ' <span class="of">' + totalStars + '/' + 3 * SCENES.length + '</span>';
   els['win-breakdown'].innerHTML = SCENES.map((scene, i) => {
@@ -454,22 +442,25 @@ function showWin() {
       '</span><span>' + formatTime(row.time) + '</span><span>' +
       row.accuracy + '% accurate</span></div>';
   }).join('');
-  els['win-stat-score'].textContent = String(game.score);
-  els['win-stat-time'].textContent = formatTime(game.totalElapsed);
-  els['win-stat-accuracy'].textContent =
-    accuracyPct(game.totalFinds, game.totalMistakes) + '%';
-  els['win-stat-combo'].textContent = '×' + game.bestCombo;
-  els['win-stat-difficulty'].textContent = diff().label;
-  els['win-stat-hints'].textContent = String(game.hintsUsed);
+  for (const [id, value] of [
+    ['win-stat-score', game.score], ['win-stat-time', formatTime(game.totalElapsed)],
+    ['win-stat-accuracy', accuracyPct(game.totalFinds, game.totalMistakes) + '%'],
+    ['win-stat-combo', '×' + game.bestCombo],
+    ['win-stat-difficulty', diff().label], ['win-stat-hints', game.hintsUsed],
+  ]) els[id].textContent = String(value);
   hideOverlays();
   els['overlay-win'].classList.remove('hidden');
-  setStatus('Every difference found. <strong>The lanterns all agree.</strong>');
+  setStatus('<strong>' + GUIDE_NAME + ':</strong> Journey complete — album ' +
+    albumCount(game.album) + '/' + albumTotal() + '.');
 }
 
-/** All differences found: bonus, stars, best time, confetti, next card. */
 function completeScene() {
   const par = diff().countdown || PAR_SECONDS[game.sceneIndex] || 210;
-  const bonus = Math.max(0, Math.round((par - game.elapsed) * 3));
+  let bonus = Math.max(0, Math.round((par - game.elapsed) * 3));
+  if (game.playMode === 'race') {
+    bonus += Math.max(0, activeIndices().length - game.rivalFound) * 75;
+    game.raceWins += 1;
+  }
   game.score += bonus;
   const stars = game.mistakes <= 2 && game.elapsed <= par ? 3
     : game.mistakes <= 5 && game.elapsed <= par * 1.8 ? 2 : 1;
@@ -495,20 +486,25 @@ function completeScene() {
   } else {
     game.mode = 'levelDone';
     playLevelCompleteSound();
-    els['level-done-title'].textContent = currentScene().name + ' — complete!';
+    els['level-done-title'].textContent = currentScene().name + ' — lantern lit!';
+    els['level-story'].textContent = GUIDE_NAME + ': “' +
+      storyLine(game.sceneIndex, 'outro') + '”' +
+      (game.playMode === 'race'
+        ? ' You beat ' + RIVAL_NAME + ' ' + activeIndices().length +
+          '–' + game.rivalFound + '.' : '');
     els['level-stars'].innerHTML = starsMarkup(stars, 3);
-    els['level-stat-time'].textContent = formatTime(game.elapsed);
-    els['level-stat-accuracy'].textContent =
-      accuracyPct(game.found.size, game.mistakes) + '%';
-    els['level-stat-mistakes'].textContent = String(game.mistakes);
-    els['level-stat-bonus'].textContent = '+' + bonus;
-    els['level-stat-score'].textContent = String(game.score);
-    els['level-stat-best'].textContent = formatTime(game.best[key]) +
-      (newBest ? ' · New best!' : '');
-    els['btn-next-level'].textContent = isLast ? 'Play scene 1 again' : 'Next scene';
+    for (const [id, value] of [
+      ['level-stat-time', formatTime(game.elapsed)],
+      ['level-stat-accuracy', accuracyPct(game.found.size, game.mistakes) + '%'],
+      ['level-stat-mistakes', game.mistakes], ['level-stat-bonus', '+' + bonus],
+      ['level-stat-score', game.score],
+      ['level-stat-best', formatTime(game.best[key]) + (newBest ? ' · New best!' : '')],
+    ]) els[id].textContent = String(value);
+    els['btn-next-level'].textContent = isLast
+      ? 'Walk it again' : 'Follow ' + GUIDE_NAME + ' →';
     hideOverlays();
     els['overlay-level'].classList.remove('hidden');
-    setStatus('<strong>Scene complete!</strong> Every difference ringed.');
+    setStatus('<strong>Lantern lit!</strong> ' + storyLine(game.sceneIndex, 'outro'));
   }
   updateHud();
 }
@@ -527,76 +523,47 @@ function togglePause(force) {
   updateHud();
 }
 
-/* Particles */
-
 function spawnSparkles(panel, x, y) {
   const rng = makeRng(seedFromWord('sparkle' + game.found.size + 'x' + Math.round(x)));
   for (let i = 0; i < 16; i++) {
-    const angle = rng() * Math.PI * 2;
-    const speed = randRange(rng, 26, 96);
-    game.sparkles.push({
-      panel, x, y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 34,
-      at: game.sceneTime,
-      colour: randPick(rng, ['#ffd166', '#ffb84d', '#fff3d0', '#ff8fa3']),
-    });
+    const angle = rng() * Math.PI * 2, speed = randRange(rng, 26, 96);
+    game.sparkles.push({ panel, x, y, vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 34, at: game.sceneTime,
+      colour: randPick(rng, ['#ffd166', '#ffb84d', '#fff3d0', '#ff8fa3']) });
   }
 }
-
 function spawnConfetti(count, seedWord) {
   const rng = makeRng(seedWord ? seedFromWord(seedWord) : (Date.now() % 1000000));
   const colours = ['#ffb84d', '#ff8fa3', '#3fb8a6', '#ffd166', '#9b6dd6', '#f7ead0'];
-  for (let i = 0; i < count; i++) {
-    game.confetti.push({
-      x: rng() * STAGE_W,
-      y: -24 - rng() * 190,
-      vx: randRange(rng, -26, 26),
-      vy: randRange(rng, 62, 148),
-      rot: rng() * Math.PI * 2,
-      vr: randRange(rng, -5, 5),
-      w: randRange(rng, 6, 11),
-      colour: colours[i % colours.length],
-      born: game.sceneTime,
-    });
-  }
+  for (let i = 0; i < count; i++) game.confetti.push({
+    x: rng() * STAGE_W, y: -24 - rng() * 190, vx: randRange(rng, -26, 26),
+    vy: randRange(rng, 62, 148), rot: rng() * Math.PI * 2,
+    vr: randRange(rng, -5, 5), w: randRange(rng, 6, 11),
+    colour: colours[i % colours.length], born: game.sceneTime });
 }
 
-/* Rendering + magnifier lens */
-
-function panelOrigin(panel) {
-  return panel === 0 ? PANEL_LEFT : PANEL_RIGHT;
-}
-
+function panelOrigin(panel) { return panel === 0 ? PANEL_LEFT : PANEL_RIGHT; }
 function render() {
   const t = game.frozenTime !== null ? game.frozenTime : game.sceneTime;
   ctx.clearRect(0, 0, STAGE_W, STAGE_H);
-
   ctx.fillStyle = vGrad(ctx, 0, STAGE_H, [[0, '#221d52'], [0.55, '#1a1642'], [1, '#130f33']]);
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
   glowWash(ctx, STAGE_W / 2, 250, 560, '#ffb84d', 0.13);
-  const backdropStars = scatterPoints(seedFromWord('stage-stars'), 70,
-    { x: 6, y: 4, w: STAGE_W - 12, h: STAGE_H - 8 }, 46);
-  backdropStars.forEach((star, i) => {
-    ctx.save();
-    ctx.globalAlpha = 0.16 + 0.2 * (0.5 + 0.5 * Math.sin(t * 1.7 + i * 2.1));
-    fillCircle(ctx, star.x, star.y, 1.3, '#ffeec2');
-    ctx.restore();
-  });
-
-  const shakeX = game.shake > 0.01
-    ? Math.sin(game.sceneTime * 66) * 5 * game.shake : 0;
-
+  scatterPoints(seedFromWord('stage-stars'), 70,
+    { x: 6, y: 4, w: STAGE_W - 12, h: STAGE_H - 8 }, 46)
+    .forEach((star, i) => {
+      ctx.globalAlpha = 0.16 + 0.2 * (0.5 + 0.5 * Math.sin(t * 1.7 + i * 2.1));
+      fillCircle(ctx, star.x, star.y, 1.3, '#ffeec2');
+    });
+  ctx.globalAlpha = 1;
+  const shakeX = game.shake > 0.01 ? Math.sin(game.sceneTime * 66) * 5 * game.shake : 0;
   drawPanelLabel(PANEL_LEFT, 'ORIGINAL');
-  drawPanelLabel(PANEL_RIGHT, 'THE TWIN — SPOT THE CHANGES');
-  drawPanel(0, shakeX, t);
-  drawPanel(1, shakeX, t);
-
+  drawPanelLabel(PANEL_RIGHT, game.blink
+    ? '◐ BLINK COMPARE — ORIGINAL GHOST' : 'THE TWIN — SPOT THE CHANGES');
+  drawPanel(0, shakeX, t); drawPanel(1, shakeX, t);
   drawPaperLantern(ctx, STAGE_W / 2, 238, 15, '#ffb84d', '#d97e26', Math.sin(t * 1.2) * 0.05);
-
-  drawEffects(t);
-  drawConfetti(t);
-
+  drawGuide(ctx, STAGE_W / 2, 292, 46, game.mode === 'win' ? 'happy' : 'calm');
+  drawEffects(t); drawConfetti(t);
   if (game.mode === 'paused') {
     ctx.fillStyle = 'rgba(12,10,36,0.45)';
     ctx.fillRect(0, 0, STAGE_W, STAGE_H);
@@ -605,162 +572,110 @@ function render() {
 
 function drawPanelLabel(origin, text) {
   ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
-  const w = ctx.measureText(text).width + 30;
-  const x = origin.x + PANEL_W / 2 - w / 2;
+  const w = ctx.measureText(text).width + 30, x = origin.x + PANEL_W / 2 - w / 2;
   fillRoundRect(ctx, x, 6, w, 26, 13, 'rgba(255,214,150,0.14)');
-  ctx.strokeStyle = 'rgba(255,214,150,0.45)';
-  ctx.lineWidth = 1.4;
-  roundRectPath(ctx, x, 6, w, 26, 13);
-  ctx.stroke();
-  ctx.fillStyle = '#ffe2ae';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = 'rgba(255,214,150,0.45)'; ctx.lineWidth = 1.4;
+  roundRectPath(ctx, x, 6, w, 26, 13); ctx.stroke();
+  ctx.fillStyle = '#ffe2ae'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(text, origin.x + PANEL_W / 2, 20);
 }
 
 function drawPanel(panel, shakeX, t) {
-  const origin = panelOrigin(panel);
-  const x = origin.x + shakeX;
-  const y = origin.y;
-
+  const origin = panelOrigin(panel), x = origin.x + shakeX, y = origin.y;
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.6)';
-  ctx.shadowBlur = 26;
-  ctx.shadowOffsetY = 10;
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10;
   fillRoundRect(ctx, x - 7, y - 7, PANEL_W + 14, PANEL_H + 14, 16, '#4a3626');
   ctx.restore();
   const frameGrad = ctx.createLinearGradient(x, y - 7, x, y + PANEL_H + 7);
-  frameGrad.addColorStop(0, '#8a5f36');
-  frameGrad.addColorStop(0.5, '#6e4525');
+  frameGrad.addColorStop(0, '#8a5f36'); frameGrad.addColorStop(0.5, '#6e4525');
   frameGrad.addColorStop(1, '#54341c');
   fillRoundRect(ctx, x - 7, y - 7, PANEL_W + 14, PANEL_H + 14, 16, frameGrad);
-  ctx.strokeStyle = 'rgba(255,214,150,0.5)';
-  ctx.lineWidth = 1.6;
-  roundRectPath(ctx, x - 7, y - 7, PANEL_W + 14, PANEL_H + 14, 16);
-  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,214,150,0.5)'; ctx.lineWidth = 1.6;
+  roundRectPath(ctx, x - 7, y - 7, PANEL_W + 14, PANEL_H + 14, 16); ctx.stroke();
+  ctx.save(); roundRectPath(ctx, x, y, PANEL_W, PANEL_H, 10); ctx.clip();
+  ctx.translate(x, y); currentScene().paint(ctx, panel, t);
 
-  ctx.save();
-  roundRectPath(ctx, x, y, PANEL_W, PANEL_H, 10);
-  ctx.clip();
-  ctx.translate(x, y);
-  currentScene().paint(ctx, panel, t);
-
+  if (panel === 1 && game.blink) {
+    ctx.save();
+    ctx.globalAlpha = 0.18 + 0.62 * (0.5 + 0.5 * Math.sin(t * 4.2));
+    currentScene().paint(ctx, 0, t); ctx.restore();
+    ctx.save();
+    fillRoundRect(ctx, 221, 12, 150, 30, 15, 'rgba(20,16,52,0.82)');
+    ctx.strokeStyle = '#7fe8dc'; ctx.lineWidth = 1.6;
+    roundRectPath(ctx, 221, 12, 150, 30, 15); ctx.stroke();
+    ctx.fillStyle = '#b8fff4';
+    ctx.font = '800 14px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('◐ BLINK COMPARE', 296, 28); ctx.restore();
+  }
   if (game.hintRing && game.sceneTime <= game.hintRing.until) {
     const diff = currentScene().differences[game.hintRing.index];
     const pulse = 0.5 + 0.5 * Math.sin(t * 7);
     const fade = clamp((game.hintRing.until - game.sceneTime) / 0.5, 0, 1);
     ctx.save();
     ctx.globalAlpha = fade * (0.55 + 0.45 * pulse);
-    ctx.strokeStyle = '#7fe8dc';
-    ctx.lineWidth = 4;
-    ctx.shadowColor = '#3fb8a6';
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.arc(diff.x, diff.y, diff.r + 12 + pulse * 7, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    ctx.strokeStyle = '#7fe8dc'; ctx.lineWidth = 4;
+    ctx.shadowColor = '#3fb8a6'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(diff.x, diff.y, diff.r + 12 + pulse * 7, 0, Math.PI * 2);
+    ctx.stroke(); ctx.restore();
   }
-
-  for (const index of game.found) {
-    const diff = currentScene().differences[index];
-    drawFoundMarker(diff, t);
-  }
+  for (const index of game.found)
+    drawFoundMarker(currentScene().differences[index], t);
 
   for (const mark of game.mistakeMarks) {
     if (mark.panel !== panel) continue;
     const age = game.sceneTime - mark.at;
     if (age > 0.75) continue;
-    ctx.save();
-    ctx.globalAlpha = 1 - age / 0.75;
-    ctx.strokeStyle = '#ff6b6b';
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    ctx.shadowColor = 'rgba(255,80,80,0.8)';
-    ctx.shadowBlur = 10;
-    const r = 13;
+    ctx.save(); ctx.globalAlpha = 1 - age / 0.75;
+    ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.shadowColor = 'rgba(255,80,80,0.8)'; ctx.shadowBlur = 10;
     ctx.beginPath();
-    ctx.moveTo(mark.x - r, mark.y - r);
-    ctx.lineTo(mark.x + r, mark.y + r);
-    ctx.moveTo(mark.x + r, mark.y - r);
-    ctx.lineTo(mark.x - r, mark.y + r);
-    ctx.stroke();
-    ctx.restore();
+    ctx.moveTo(mark.x - 13, mark.y - 13); ctx.lineTo(mark.x + 13, mark.y + 13);
+    ctx.moveTo(mark.x + 13, mark.y - 13); ctx.lineTo(mark.x - 13, mark.y + 13);
+    ctx.stroke(); ctx.restore();
   }
-
   for (const spark of game.sparkles) {
     if (spark.panel !== panel) continue;
     const age = game.sceneTime - spark.at;
     if (age > 0.8) continue;
-    const sx = spark.x + spark.vx * age;
-    const sy = spark.y + spark.vy * age + 130 * age * age;
-    drawSparkle(ctx, sx, sy, 6.5 * (1 - age / 0.8) + 1.5, spark.colour, 1 - age / 0.8);
+    drawSparkle(ctx, spark.x + spark.vx * age,
+      spark.y + spark.vy * age + 130 * age * age,
+      6.5 * (1 - age / 0.8) + 1.5, spark.colour, 1 - age / 0.8);
   }
   for (const floater of game.floaters) {
     if (floater.panel !== panel) continue;
     const age = game.sceneTime - floater.at;
     if (age > 1.15) continue;
-    ctx.save();
-    ctx.globalAlpha = 1 - Math.max(0, age - 0.55) / 0.6;
+    ctx.save(); ctx.globalAlpha = 1 - Math.max(0, age - 0.55) / 0.6;
     ctx.font = '800 21px "Segoe UI", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(30,20,50,0.75)';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(30,20,50,0.75)';
     const fy = floater.y - age * 34;
     ctx.strokeText(floater.text, floater.x, fy);
-    ctx.fillStyle = floater.colour;
-    ctx.fillText(floater.text, floater.x, fy);
+    ctx.fillStyle = floater.colour; ctx.fillText(floater.text, floater.x, fy);
     ctx.restore();
   }
 
-  // Magnifier lens: a circular 2x zoom following the mouse.
   if (game.magnifier && game.mode === 'playing' &&
-      game.hover && game.hover.panel === panel) {
-    drawLens(panel, t);
-  }
-
-  if (game.mode === 'playing' && game.hover && game.hover.panel === panel) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255,243,208,0.85)';
-    ctx.lineWidth = 2;
-    ctx.shadowColor = 'rgba(255,184,77,0.9)';
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    ctx.arc(game.hover.x, game.hover.y, 17, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255,243,208,0.55)';
-    for (const [dx, dy] of [[0, -24], [0, 24], [-24, 0], [24, 0]]) {
-      strokeLine(ctx, game.hover.x + dx * 0.72, game.hover.y + dy * 0.72,
-        game.hover.x + dx, game.hover.y + dy, 2, 'rgba(255,243,208,0.55)');
-    }
-    ctx.restore();
-  }
-
-  if (game.mode === 'playing' && game.crosshair.visible && game.crosshair.panel === panel) {
-    const { x: cx, y: cy } = game.crosshair;
-    ctx.save();
-    ctx.strokeStyle = '#7fe8dc';
-    ctx.lineWidth = 2.6;
-    ctx.shadowColor = 'rgba(63,184,166,0.95)';
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 19, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    for (const [dx, dy] of [[0, -28], [0, 28], [-28, 0], [28, 0]]) {
-      strokeLine(ctx, cx + dx * 0.68, cy + dy * 0.68, cx + dx, cy + dy, 2.6, '#7fe8dc');
-    }
-    fillCircle(ctx, cx, cy, 2.6, '#7fe8dc');
-    ctx.restore();
-  }
-
+      game.hover && game.hover.panel === panel) drawLens(panel, t);
+  if (game.mode === 'playing' && game.hover && game.hover.panel === panel)
+    drawReticle(game.hover.x, game.hover.y, 17, 'rgba(255,243,208,0.85)', 2);
+  if (game.mode === 'playing' && game.crosshair.visible &&
+      game.crosshair.panel === panel)
+    drawReticle(game.crosshair.x, game.crosshair.y, 19, '#7fe8dc', 2.6);
   ctx.restore();
-
-  ctx.strokeStyle = 'rgba(255,226,174,0.35)';
-  ctx.lineWidth = 1.6;
-  roundRectPath(ctx, x, y, PANEL_W, PANEL_H, 10);
-  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,226,174,0.35)'; ctx.lineWidth = 1.6;
+  roundRectPath(ctx, x, y, PANEL_W, PANEL_H, 10); ctx.stroke();
+}
+function drawReticle(x, y, r, colour, width) {
+  ctx.save(); ctx.strokeStyle = colour; ctx.lineWidth = width;
+  ctx.shadowColor = colour; ctx.shadowBlur = 9;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.shadowBlur = 0;
+  for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]])
+    strokeLine(ctx, x + dx * (r + 2), y + dy * (r + 2),
+      x + dx * (r + 9), y + dy * (r + 9), width, colour);
+  fillCircle(ctx, x, y, 2.6, colour); ctx.restore();
 }
 
 /** Circular 2x lens over the hovered panel (panel coordinates). */
@@ -770,6 +685,12 @@ function drawLens(panel, t) {
   const lctx = lensCanvas.getContext('2d');
   lctx.clearRect(0, 0, PANEL_W, PANEL_H);
   currentScene().paint(lctx, panel, t);
+  if (panel === 1 && game.blink) {
+    lctx.save();
+    lctx.globalAlpha = 0.18 + 0.62 * (0.5 + 0.5 * Math.sin(t * 4.2));
+    currentScene().paint(lctx, 0, t);
+    lctx.restore();
+  }
   const sx = clamp(hx - radius / 2, 0, PANEL_W - radius);
   const sy = clamp(hy - radius / 2, 0, PANEL_H - radius);
   ctx.save();
@@ -808,6 +729,11 @@ function drawFoundMarker(diff, t) {
   const breathe = 1 + Math.sin(t * 2.4 + diff.x * 0.02) * 0.02;
   const radius = Math.max(diff.r * 0.92, 21) * pop * breathe;
   ctx.save();
+  ctx.strokeStyle = 'rgba(43,26,8,0.78)';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(diff.x, diff.y, radius + 2, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.shadowColor = 'rgba(255,170,60,0.95)';
   ctx.shadowBlur = 14;
   ctx.strokeStyle = '#ffb84d';
@@ -851,29 +777,23 @@ function drawConfetti(t) {
   }
 }
 
-/* Input */
-
 function eventToPanel(event) {
   const rect = canvas.getBoundingClientRect();
   const stageX = (event.clientX - rect.left) * (STAGE_W / rect.width);
   const stageY = (event.clientY - rect.top) * (STAGE_H / rect.height);
   for (const panel of [0, 1]) {
-    const origin = panelOrigin(panel);
-    const x = stageX - origin.x;
-    const y = stageY - origin.y;
+    const origin = panelOrigin(panel), x = stageX - origin.x, y = stageY - origin.y;
     if (x >= 0 && x <= PANEL_W && y >= 0 && y <= PANEL_H) return { panel, x, y };
   }
   return null;
 }
-
 canvas.addEventListener('pointermove', (event) => {
   game.hover = eventToPanel(event);
   if (game.hover) game.crosshair.visible = false;
 });
 canvas.addEventListener('pointerleave', () => { game.hover = null; });
 canvas.addEventListener('pointerdown', (event) => {
-  audioEnsure();
-  audioStartAmbient();
+  audioEnsure(); audioStartAmbient();
   const hit = eventToPanel(event);
   if (hit) markAt(hit.panel, hit.x, hit.y);
 });
@@ -902,6 +822,12 @@ document.addEventListener('keydown', (event) => {
   }
   audioEnsure();
   if (key === 'm') { toggleSound(); return; }
+  if (key === 'b') { toggleBlink(); return; }
+  if (key === 'l' && game.mode === 'title') { openAlbum(); return; }
+  if (key === 'escape' &&
+      !els['overlay-album'].classList.contains('hidden')) {
+    closeAlbum(); return;
+  }
   if (key === 'z') { toggleMagnifier(); return; }
   if (key === 'p' || key === 'escape') {
     if (game.mode === 'playing' || game.mode === 'paused') togglePause();
@@ -923,15 +849,14 @@ document.addEventListener('keydown', (event) => {
   } else if (key === 'h') useHint();
 });
 
-/** Restart the current scene, refunding its points and tallies. */
 function restartScene() {
   if (game.shotMode) { startRun(false, game.sceneIndex); return; }
   if (game.snap) Object.assign(game, game.snap);
   startScene(game.sceneIndex);
 }
 
-/** Magnifier lens on/off (Zoom button or Z). */
 function toggleMagnifier() {
+  if (game.mode !== 'playing' && game.mode !== 'paused') return;
   game.magnifier = !game.magnifier;
   updateHud();
   setStatus(game.magnifier
@@ -946,76 +871,69 @@ function toggleSound() {
   if (!audioState.muted) playClickSound();
 }
 
-/* Buttons */
-
 function wireButtons() {
-  // Mouse-clicked buttons drop focus; keyboard clicks keep it.
   document.addEventListener('click', (event) => {
     const button = event.target.closest && event.target.closest('button');
     if (button && event.detail > 0) button.blur();
   });
   const click = (id, fn) => els[id].addEventListener('click', () => {
-    audioEnsure();
-    audioStartAmbient();
-    playClickSound();
-    fn();
+    audioEnsure(); audioStartAmbient(); playClickSound(); fn();
   });
-  click('btn-hint', useHint);
-  click('btn-zoom', toggleMagnifier);
-  click('btn-pause', () => togglePause());
-  click('btn-sound', toggleSound);
-  click('btn-restart', () => { if (game.mode !== 'title') restartScene(); });
-  click('btn-menu', showTitle);
-  click('btn-play-all', () => startRun(true, 0));
-  click('btn-resume', () => togglePause());
-  click('btn-pause-restart', restartScene);
-  click('btn-pause-menu', showTitle);
+  for (const [id, fn] of [
+    ['btn-hint', useHint], ['btn-blink', toggleBlink],
+    ['btn-zoom', toggleMagnifier], ['btn-pause', () => togglePause()],
+    ['btn-sound', toggleSound],
+    ['btn-restart', () => {
+      if (['playing', 'paused', 'levelDone', 'lose'].includes(game.mode)) restartScene();
+    }],
+    ['btn-menu', showTitle], ['btn-play-all', () => startRun(true, 0)],
+    ['btn-resume', () => togglePause()], ['btn-pause-restart', restartScene],
+    ['btn-pause-menu', showTitle], ['btn-level-menu', showTitle],
+    ['btn-win-again', () => startRun(true, 0)], ['btn-win-menu', showTitle],
+    ['btn-album', openAlbum], ['btn-album-close', closeAlbum],
+    ['btn-lose-retry', restartScene], ['btn-lose-menu', showTitle],
+  ]) click(id, fn);
   click('btn-next-level', () => {
     const next = (game.sceneIndex + 1) % SCENES.length;
     if (game.shotMode) startRun(true, next);
     else if (next === 0 && !game.playAll) startRun(false, 0);
     else startScene(next);
   });
-  click('btn-level-menu', showTitle);
-  click('btn-win-again', () => startRun(true, 0));
-  click('btn-win-menu', showTitle);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && game.mode === 'playing' && !game.shotMode) togglePause(true);
   });
 }
 
-/* Screenshot modes */
-
-/** Deterministic screenshot states; seeded, never reads localStorage. */
 function setupShotMode(shot) {
-  game.shotMode = shot;
-  game.frozenTime = 12.5;
-  game.sceneTime = 12.5;
-  game.difficulty = 'classic';
-  game.stars = SCENES.map((scene, i) => [3, 2, 3, 2, 3, 2][i] || 0);
-  game.best = {};
+  Object.assign(game, { shotMode: shot, frozenTime: 12.5, sceneTime: 12.5,
+    difficulty: 'classic', best: {},
+    stars: SCENES.map((scene, i) => [3, 2, 3, 2, 3, 2][i] || 0) });
   SCENES.forEach((scene, i) => {
     game.best[bestKey(scene)] = [96, 121, 143, 108, 132, 117][i] || 120;
   });
+  game.playMode = (shot === 'scene5' || shot === 'win') ? 'race' : 'journey';
+  game.raceWins = shot === 'win' ? 6 : 0;
+  game.album = new Set();
+  let journalLeft = { title: 37, cover: 41, scene5: 48, win: 60 }[shot] || 0;
+  for (const scene of SCENES) {
+    scene.differences.forEach((d, i) => {
+      if (journalLeft-- > 0) game.album.add(scene.id + ':' + i);
+    });
+  }
   if (shot === 'title') {
     showTitle();
     return;
   }
   const midGame = {
     cover: { scene: 3, found: [0, 2, 4, 8], score: 4675, elapsed: 83,
-      streak: 4, mistakes: 1, hover: { panel: 1, x: 502, y: 90 }, lens: true,
-      status: '<strong>Found!</strong> The harbour sign\'s spelling changed. ' +
-        '<strong>Combo ×3! 6 remain.</strong>' },
-    scene2: { scene: 1, found: [1, 4, 6], score: 1840, elapsed: 64,
-      streak: 2, mistakes: 1, hover: { panel: 0, x: 180, y: 330 },
-      status: '<strong>Found!</strong> The windowsill flowers changed ' +
-        'colour. <strong>7 remain.</strong>' },
-    scene4: { scene: 3, found: [0, 3, 5, 8], score: 720, elapsed: 77,
-      streak: 3, mistakes: 1, hover: { panel: 1, x: 260, y: 240 } },
-    scene5: { scene: 4, found: [1, 2, 6, 9], score: 690, elapsed: 91,
-      streak: 4, mistakes: 2, hover: { panel: 0, x: 380, y: 280 } },
-    scene6: { scene: 5, found: [0, 4, 7, 8], score: 705, elapsed: 69,
-      streak: 2, mistakes: 1, hover: { panel: 1, x: 300, y: 320 } },
+      streak: 4, mistakes: 1, hover: { panel: 1, x: 502, y: 90 },
+      lens: true, blink: true,
+      status: '<strong>' + GUIDE_NAME + ':</strong> Blink Compare ghosts the ' +
+        'original over its twin. <strong>Combo ×3! 6 remain.</strong>' },
+    scene5: { scene: 4, found: [1, 2, 6, 9], score: 500, elapsed: 91,
+      streak: 4, mistakes: 2, hover: { panel: 0, x: 380, y: 280 }, rival: 3,
+      status: '<strong>Race:</strong> You 4 · ' + RIVAL_NAME + ' 3. ' +
+        GUIDE_NAME + ' whispers, “Blink before the snow settles.”' },
   }[shot];
   if (midGame) {
     game.playAll = true;
@@ -1023,19 +941,13 @@ function setupShotMode(shot) {
     game.bestCombo = Math.max(1, 1 + Math.floor(midGame.streak / 2));
     startScene(Math.min(midGame.scene, SCENES.length - 1));
     for (const index of midGame.found) {
-      game.found.add(index);
-      game.foundAt.set(index, 4 + index);
+      game.found.add(index); game.foundAt.set(index, 4 + index);
     }
-    game.elapsed = midGame.elapsed;
-    game.streak = midGame.streak;
-    game.mistakes = midGame.mistakes;
-    game.hintsLeft = 2;
-    game.hover = midGame.hover;
-    game.magnifier = !!midGame.lens;
-    buildProgressDots();
-    updateHud();
-    setStatus(midGame.status ||
-      '<strong>Found!</strong> <strong>' + remainingCount() + ' remain.</strong>');
+    Object.assign(game, { elapsed: midGame.elapsed, streak: midGame.streak,
+      mistakes: midGame.mistakes, hintsLeft: 2, hover: midGame.hover,
+      magnifier: !!midGame.lens, blink: !!midGame.blink,
+      rivalFound: midGame.rival || 0, rivalTimer: 4 });
+    buildProgressDots(); updateHud(); setStatus(midGame.status);
     return;
   }
   if (shot === 'win') {
@@ -1047,15 +959,11 @@ function setupShotMode(shot) {
     game.playAll = true;
     game.runStats = SCENES.map((scene, i) => rows[i] || rows[0]);
     game.stars = game.runStats.map((row) => row.stars);
-    game.score = 9860;
-    game.totalElapsed = game.runStats.reduce((sum, row) => sum + row.time, 0);
-    game.totalFinds = 10 * SCENES.length;
-    game.totalMistakes = 8;
-    game.hintsUsed = 4;
-    game.bestCombo = 4;
-    game.sceneIndex = SCENES.length - 1;
-    game.elapsed = 117;
-    game.hintsLeft = 1;
+    Object.assign(game, { score: 9860,
+      totalElapsed: game.runStats.reduce((sum, row) => sum + row.time, 0),
+      totalFinds: 10 * SCENES.length, totalMistakes: 9, hintsUsed: 4,
+      bestCombo: 4, streak: 6, mistakes: 2, sceneIndex: SCENES.length - 1,
+      elapsed: 117, hintsLeft: 1, rivalFound: 7 });
     game.found = new Set(activeIndices());
     game.foundAt = new Map([...game.found].map((i) => [i, 3 + i * 0.4]));
     spawnConfetti(190, 'win-shot-confetti');
@@ -1066,8 +974,6 @@ function setupShotMode(shot) {
   }
 }
 
-/* Main loop */
-
 function frame(now) {
   const dt = Math.min((now - game.lastFrameAt) / 1000 || 0, 0.1);
   game.lastFrameAt = now;
@@ -1076,6 +982,31 @@ function frame(now) {
     if (game.mode === 'playing') {
       game.elapsed += dt;
       game.totalElapsed += dt;
+      if (game.playMode === 'race') {
+        game.rivalTimer += dt;
+        while (game.rivalTimer >= game.rivalNext &&
+            game.rivalFound < activeIndices().length) {
+          game.rivalTimer -= game.rivalNext;
+          game.rivalFound += 1;
+          const jitter = makeRng(seedFromWord(
+            'nox' + game.sceneIndex + '-' + game.rivalFound))();
+          game.rivalNext = raceInterval(game.difficulty, game.sceneIndex) *
+            (0.85 + jitter * 0.35);
+          if (game.rivalFound >= activeIndices().length) {
+            loseRace();
+            break;
+          }
+          if ([1, Math.ceil(activeIndices().length / 2),
+            activeIndices().length - 1].includes(game.rivalFound)) {
+            playHintSound();
+            setStatus('<strong>' + RIVAL_NAME + ':</strong> ' +
+              rivalLine(game.rivalFound, activeIndices().length) +
+              ' <strong>You ' + game.found.size + ' · ' + RIVAL_NAME +
+              ' ' + game.rivalFound + '.</strong>');
+          }
+        }
+        updateRaceBar();
+      }
       els['hud-time'].textContent = timeText();
       els['hud-time'].classList.toggle('warn',
         !!diff().countdown && diff().countdown - game.elapsed <= 30);
@@ -1099,8 +1030,7 @@ function init() {
   wireButtons();
   const params = new URLSearchParams(window.location.search);
   const shot = params.get('shot');
-  if (shot && ['cover', 'title', 'scene2', 'scene4', 'scene5', 'scene6', 'win']
-    .includes(shot)) {
+  if (shot && ['cover', 'title', 'scene5', 'win'].includes(shot)) {
     setupShotMode(shot);
   } else {
     showTitle();
@@ -1108,6 +1038,7 @@ function init() {
   requestAnimationFrame(frame);
 }
 
-window.__twinLanterns = { game, markAt, useHint, startRun, startScene, SCENES };
+window.__twinLanterns = { game, markAt, useHint, startRun, startScene,
+  toggleBlink, openAlbum, closeAlbum, SCENES };
 
 init();

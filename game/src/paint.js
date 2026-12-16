@@ -1,26 +1,20 @@
-// Twin Lanterns — painting primitives.
-//
-// Small canvas helpers the three scenes are composed from: shapes, gradients,
-// paper lanterns, cats, koi, jars and loaves. Every scene painter in scenes.js
-// draws with these, in a 592x444 panel space, so both panels share one hand.
+// Twin Lanterns — painting primitives (592x444 panel space, shared by
+// both panels; scene painters in scenes.js compose these).
 
 'use strict';
 
-/** Build a vertical linear gradient from [offset, colour] stops. */
 function vGrad(ctx, y0, y1, stops) {
   const g = ctx.createLinearGradient(0, y0, 0, y1);
   for (const [at, colour] of stops) g.addColorStop(at, colour);
   return g;
 }
 
-/** Build a radial gradient centred on (x, y). */
 function rGrad(ctx, x, y, r0, r1, stops) {
   const g = ctx.createRadialGradient(x, y, r0, x, y, r1);
   for (const [at, colour] of stops) g.addColorStop(at, colour);
   return g;
 }
 
-/** Trace a rounded-rectangle path (not filled or stroked yet). */
 function roundRectPath(ctx, x, y, w, h, r) {
   const rr = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -36,14 +30,12 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-/** Fill a rounded rectangle. */
 function fillRoundRect(ctx, x, y, w, h, r, colour) {
   ctx.fillStyle = colour;
   roundRectPath(ctx, x, y, w, h, r);
   ctx.fill();
 }
 
-/** Fill a circle. */
 function fillCircle(ctx, x, y, r, colour) {
   ctx.fillStyle = colour;
   ctx.beginPath();
@@ -51,7 +43,6 @@ function fillCircle(ctx, x, y, r, colour) {
   ctx.fill();
 }
 
-/** Fill an ellipse, optionally rotated. */
 function fillEllipse(ctx, x, y, rx, ry, colour, rotation) {
   ctx.fillStyle = colour;
   ctx.beginPath();
@@ -59,7 +50,6 @@ function fillEllipse(ctx, x, y, rx, ry, colour, rotation) {
   ctx.fill();
 }
 
-/** Stroke a line with round caps. */
 function strokeLine(ctx, x0, y0, x1, y1, width, colour) {
   ctx.strokeStyle = colour;
   ctx.lineWidth = width;
@@ -70,7 +60,6 @@ function strokeLine(ctx, x0, y0, x1, y1, width, colour) {
   ctx.stroke();
 }
 
-/** A soft pool of lamplight: a radial wash that fades to nothing. */
 function glowWash(ctx, x, y, r, colour, alpha) {
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -81,7 +70,6 @@ function glowWash(ctx, x, y, r, colour, alpha) {
   ctx.restore();
 }
 
-/** A four-point sparkle star, the kind that twinkles over lantern light. */
 function drawSparkle(ctx, x, y, r, colour, alpha) {
   ctx.save();
   ctx.globalAlpha = alpha === undefined ? 1 : alpha;
@@ -96,10 +84,7 @@ function drawSparkle(ctx, x, y, r, colour, alpha) {
   ctx.restore();
 }
 
-/**
- * A round paper lantern hanging from (x, y): cap, ribbed glowing body, tassel.
- * `body` is the main colour; the ribs and core are shaded from it by overlay.
- */
+/** Paper lantern at (x, y); ribs/core shaded from `body` by overlay. */
 function drawPaperLantern(ctx, x, y, r, body, rib, sway) {
   const tilt = sway || 0;
   ctx.save();
@@ -135,7 +120,6 @@ function drawPaperLantern(ctx, x, y, r, body, rib, sway) {
   ctx.restore();
 }
 
-/** A string of small round bulbs sagging between two points. */
 function drawBulbString(ctx, x0, y0, x1, y1, sag, count, colours, t, phase) {
   ctx.strokeStyle = 'rgba(30,22,48,0.85)';
   ctx.lineWidth = 1.8;
@@ -155,7 +139,6 @@ function drawBulbString(ctx, x0, y0, x1, y1, sag, count, colours, t, phase) {
   }
 }
 
-/** A lit or dark window with frame, muntins and a sill. */
 function drawWindow(ctx, x, y, w, h, lit, frameColour) {
   fillRoundRect(ctx, x - 3, y - 3, w + 6, h + 6, 3, frameColour);
   if (lit) {
@@ -185,12 +168,10 @@ function drawWindow(ctx, x, y, w, h, lit, frameColour) {
   fillRoundRect(ctx, x - 5, y + h + 3, w + 10, 5, 2, frameColour);
 }
 
-/** A sitting cat in profile-ish three-quarter view, tail curled round its paws. */
 function drawSittingCat(ctx, x, y, s, fur, shade, tailUp) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
-  // tail
   ctx.strokeStyle = fur;
   ctx.lineWidth = 7;
   ctx.lineCap = 'round';
@@ -204,16 +185,13 @@ function drawSittingCat(ctx, x, y, s, fur, shade, tailUp) {
     ctx.quadraticCurveTo(8, 4, 16, 0);
   }
   ctx.stroke();
-  // haunch and chest
   fillEllipse(ctx, -4, -13, 15, 14, fur);
   fillEllipse(ctx, 6, -20, 11, 17, fur);
   fillEllipse(ctx, 9, -16, 6.5, 12, shade);
-  // front legs
   fillRoundRect(ctx, 8, -14, 5.5, 15, 2.6, fur);
   fillRoundRect(ctx, 15, -14, 5.5, 15, 2.6, fur);
   fillEllipse(ctx, 11, 1.5, 5, 2.6, shade);
   fillEllipse(ctx, 18, 1.5, 5, 2.6, shade);
-  // head with ears
   fillCircle(ctx, 8, -42, 11.5, fur);
   ctx.fillStyle = fur;
   ctx.beginPath();
@@ -225,7 +203,6 @@ function drawSittingCat(ctx, x, y, s, fur, shade, tailUp) {
   ctx.moveTo(1.6, -51); ctx.lineTo(2.6, -57); ctx.lineTo(5.6, -51.6); ctx.closePath();
   ctx.moveTo(13.4, -52.4); ctx.lineTo(16.6, -58); ctx.lineTo(17.6, -51); ctx.closePath();
   ctx.fill();
-  // face: closed content eyes, nose, whiskers
   ctx.strokeStyle = '#3a2c22';
   ctx.lineWidth = 1.7;
   ctx.beginPath();
@@ -242,7 +219,6 @@ function drawSittingCat(ctx, x, y, s, fur, shade, tailUp) {
   ctx.restore();
 }
 
-/** A small songbird perched, facing right. */
 function drawBird(ctx, x, y, s, body, belly, wing) {
   ctx.save();
   ctx.translate(x, y);
@@ -270,7 +246,6 @@ function drawBird(ctx, x, y, s, body, belly, wing) {
   ctx.restore();
 }
 
-/** A cluster of overlapping leaf blobs — tree canopy, bush or hedge. */
 function drawFoliage(ctx, cx, cy, radius, colours, seed, blobs) {
   const rng = makeRng(seed);
   for (let i = 0; i < blobs; i++) {
@@ -281,7 +256,6 @@ function drawFoliage(ctx, cx, cy, radius, colours, seed, blobs) {
     const br = radius * randRange(rng, 0.3, 0.52);
     fillCircle(ctx, bx, by, br, colours[i % colours.length]);
   }
-  // dappled highlights
   for (let i = 0; i < Math.floor(blobs / 2); i++) {
     const angle = rng() * Math.PI * 2;
     const dist = Math.sqrt(rng()) * radius * 0.7;
@@ -291,7 +265,6 @@ function drawFoliage(ctx, cx, cy, radius, colours, seed, blobs) {
   }
 }
 
-/** A glass storage jar with a lid and something colourful inside. */
 function drawJar(ctx, x, y, w, h, fill, lidColour) {
   fillRoundRect(ctx, x, y + h * 0.16, w, h * 0.84, w * 0.24, 'rgba(210,230,240,0.35)');
   fillRoundRect(ctx, x + 2.5, y + h * 0.34, w - 5, h * 0.62, w * 0.2, fill);
@@ -300,7 +273,6 @@ function drawJar(ctx, x, y, w, h, fill, lidColour) {
   fillRoundRect(ctx, x + w * 0.16, y + h * 0.3, w * 0.16, h * 0.55, w * 0.08, 'rgba(255,255,255,0.45)');
 }
 
-/** A crusty bread loaf with scored slashes. */
 function drawLoaf(ctx, x, y, w, crust, slash) {
   const h = w * 0.52;
   ctx.fillStyle = vGrad(ctx, y - h, y, [[0, crust], [1, slash]]);
@@ -321,14 +293,12 @@ function drawLoaf(ctx, x, y, w, crust, slash) {
   }
 }
 
-/** A koi carp seen from above, swimming toward +x, tail sweeping with `swim`. */
 function drawKoi(ctx, x, y, s, angle, body, patch, swim) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.scale(s, s);
   const sweep = Math.sin(swim) * 7;
-  // tail fin
   ctx.fillStyle = patch;
   ctx.globalAlpha = 0.75;
   ctx.beginPath();
@@ -338,7 +308,6 @@ function drawKoi(ctx, x, y, s, angle, body, patch, swim) {
   ctx.quadraticCurveTo(-40, 11 + sweep, -24, 0);
   ctx.fill();
   ctx.globalAlpha = 1;
-  // body
   ctx.fillStyle = body;
   ctx.beginPath();
   ctx.moveTo(30, 0);
@@ -347,17 +316,14 @@ function drawKoi(ctx, x, y, s, angle, body, patch, swim) {
   ctx.quadraticCurveTo(-26, 7, -8, 9.5);
   ctx.quadraticCurveTo(14, 11, 30, 0);
   ctx.fill();
-  // colour patches
   fillEllipse(ctx, 12, -2.5, 10, 6, patch, 0.25);
   fillEllipse(ctx, -9, 3, 8.5, 5.2, patch, -0.3);
   fillEllipse(ctx, -21, -2, 5, 3.6, patch, 0.2);
-  // side fins
   ctx.fillStyle = patch;
   ctx.globalAlpha = 0.8;
   fillEllipse(ctx, 13, -11.5, 8, 3.6, patch, -0.65);
   fillEllipse(ctx, 13, 11.5, 8, 3.6, patch, 0.65);
   ctx.globalAlpha = 1;
-  // eyes and whiskers
   fillCircle(ctx, 23, -4.6, 1.9, '#26203a');
   fillCircle(ctx, 23, 4.6, 1.9, '#26203a');
   strokeLine(ctx, 29, -2.5, 36, -5.5, 1.1, 'rgba(60,50,60,0.7)');
@@ -365,7 +331,6 @@ function drawKoi(ctx, x, y, s, angle, body, patch, swim) {
   ctx.restore();
 }
 
-/** A lily pad with its wedge notch; `flower` adds a pink lotus bloom. */
 function drawLilyPad(ctx, x, y, r, notchAngle, flower) {
   ctx.fillStyle = vGrad(ctx, y - r, y + r, [[0, '#3f9e63'], [1, '#2b7a4b']]);
   ctx.beginPath();
@@ -397,7 +362,6 @@ function drawLilyPad(ctx, x, y, r, notchAngle, flower) {
   }
 }
 
-/** A carved stone garden lantern with a warm window. */
 function drawStoneLantern(ctx, x, y, s, lit) {
   ctx.save();
   ctx.translate(x, y);
@@ -424,7 +388,6 @@ function drawStoneLantern(ctx, x, y, s, lit) {
   ctx.restore();
 }
 
-/** Triangular bunting flags sagging between two points. */
 function drawBunting(ctx, x0, y0, x1, y1, sag, colours, count) {
   ctx.strokeStyle = 'rgba(60,44,34,0.8)';
   ctx.lineWidth = 1.8;
@@ -451,7 +414,6 @@ function drawBunting(ctx, x0, y0, x1, y1, sag, colours, count) {
   }
 }
 
-/** A hanging wooden shop sign with painted text. */
 function drawHangingSign(ctx, x, y, w, h, text, board, ink) {
   strokeLine(ctx, x + 8, y - 16, x + 8, y, 2.2, '#4a3626');
   strokeLine(ctx, x + w - 8, y - 16, x + w - 8, y, 2.2, '#4a3626');
@@ -467,7 +429,6 @@ function drawHangingSign(ctx, x, y, w, h, text, board, ink) {
   ctx.fillText(text, x + w / 2, y + h / 2 + 1);
 }
 
-/** A striped market awning with a scalloped front edge. */
 function drawAwning(ctx, x, y, w, h, stripeA, stripeB, stripes) {
   const sw = w / stripes;
   for (let i = 0; i < stripes; i++) {
@@ -485,7 +446,6 @@ function drawAwning(ctx, x, y, w, h, stripeA, stripeB, stripes) {
   ctx.fillRect(x, y + h - 3, w, 3);
 }
 
-/** A potted plant: terracotta pot, soil, leaves and optional blooms. */
 function drawPottedPlant(ctx, x, y, s, leaf, bloom) {
   ctx.save();
   ctx.translate(x, y);
@@ -523,7 +483,6 @@ function drawPottedPlant(ctx, x, y, s, leaf, bloom) {
   ctx.restore();
 }
 
-/** A crescent moon with a soft halo. */
 function drawMoon(ctx, x, y, r) {
   glowWash(ctx, x, y, r * 3.2, '#cfd8ff', 0.35);
   fillCircle(ctx, x, y, r, '#f4ecd2');
@@ -532,7 +491,6 @@ function drawMoon(ctx, x, y, r) {
   fillCircle(ctx, x + r * 0.4, y - r * 0.3, r * 0.09, 'rgba(205,192,160,0.55)');
 }
 
-/** Rising chimney smoke: a chain of soft puffs drifting with time. */
 function drawSmoke(ctx, x, y, t, seed) {
   const rng = makeRng(seed);
   for (let i = 0; i < 7; i++) {
@@ -547,7 +505,6 @@ function drawSmoke(ctx, x, y, t, seed) {
   }
 }
 
-/** A tuft of grass blades. */
 function drawGrassTuft(ctx, x, y, s, colour, seed) {
   const rng = makeRng(seed);
   ctx.strokeStyle = colour;

@@ -1,12 +1,9 @@
-// Twin Lanterns — deterministic randomness.
-//
-// Every scene is painted from fixed seeds, so the two panels always match except
-// for the planted differences, and a screenshot taken today matches one taken
-// tomorrow. Nothing in the game uses Math.random for anything the player sees.
+// Twin Lanterns — deterministic randomness: fixed seeds, so panels match
+// except for planted differences; no Math.random for visible content.
 
 'use strict';
 
-/** A small fast seeded generator (mulberry32): same seed, same stream, everywhere. */
+/** Seeded generator (mulberry32). */
 function makeRng(seed) {
   let state = (seed >>> 0) || 1;
   return function next() {
@@ -18,7 +15,6 @@ function makeRng(seed) {
   };
 }
 
-/** Turn a word into a stable 32-bit seed, so scenes can name their scatter. */
 function seedFromWord(word) {
   let hash = 2166136261;
   for (let i = 0; i < word.length; i++) {
@@ -28,26 +24,19 @@ function seedFromWord(word) {
   return hash >>> 0;
 }
 
-/** A float in [min, max) from a seeded stream. */
 function randRange(rng, min, max) {
   return min + rng() * (max - min);
 }
 
-/** An integer in [min, max] inclusive from a seeded stream. */
 function randInt(rng, min, max) {
   return min + Math.floor(rng() * (max - min + 1));
 }
 
-/** One item of a list, chosen by a seeded stream. */
 function randPick(rng, list) {
   return list[Math.floor(rng() * list.length) % list.length];
 }
 
-/**
- * Scatter `count` points inside a box with a seeded stream, keeping them at
- * least `minDist` apart where the box allows. Used for stars, cobbles, petals
- * and other texture that must land in exactly the same place in both panels.
- */
+/** Scatter points ≥minDist apart; identical placement in both panels. */
 function scatterPoints(seed, count, box, minDist) {
   const rng = makeRng(seed);
   const points = [];
@@ -66,23 +55,19 @@ function scatterPoints(seed, count, box, minDist) {
   return points;
 }
 
-/** Clamp a number into a range. */
 function clamp(value, min, max) {
   return value < min ? min : value > max ? max : value;
 }
 
-/** Linear interpolation, for animation easing. */
 function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
-/** Ease-out cubic: fast start, gentle landing. */
 function easeOutCubic(t) {
   const u = 1 - t;
   return 1 - u * u * u;
 }
 
-/** Ease-out back: overshoots a little, for marker pop-ins. */
 function easeOutBack(t) {
   const c = 1.70158;
   const u = t - 1;

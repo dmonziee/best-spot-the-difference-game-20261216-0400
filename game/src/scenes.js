@@ -1,19 +1,12 @@
-// Twin Lanterns — the three scenes and the differences hidden in them.
-//
-// Each scene is painted from scratch on canvas in a 592x444 panel space.
-// paint(ctx, variant, t) draws variant 0 (the original) or variant 1 (the
-// changed twin); the two calls differ only where a planted difference lives,
-// and `t` (seconds) drives the gentle animation — swaying lanterns, twinkling
-// stars, swimming koi — identically in both panels. The differences list gives
-// each hiding place a centre, a generous radius and the words the game speaks
-// when it is found.
+// Twin Lanterns — scenes (592x444). paint(ctx, variant, t): variant 0 =
+// original, 1 = changed twin; calls differ only at planted differences,
+// `t` animates both panels identically. Differences: centre/radius/label.
 
 'use strict';
 
 const PANEL_W = 592;
 const PANEL_H = 444;
 
-/** A point along a sagging string between two anchors, u in [0, 1]. */
 function stringPoint(x0, y0, x1, y1, sag, u) {
   const mx = (x0 + x1) / 2;
   const my = Math.max(y0, y1) + sag * 2;
@@ -23,7 +16,6 @@ function stringPoint(x0, y0, x1, y1, sag, u) {
   };
 }
 
-/** A row of paper lanterns hung along a sagging string. */
 function lanternString(ctx, x0, y0, x1, y1, sag, lanterns, t) {
   ctx.strokeStyle = 'rgba(24,18,44,0.9)';
   ctx.lineWidth = 2;
@@ -39,7 +31,6 @@ function lanternString(ctx, x0, y0, x1, y1, sag, lanterns, t) {
   });
 }
 
-/** Twinkling stars scattered by seed over a box of sky. */
 function starField(ctx, seed, count, box, t) {
   const stars = scatterPoints(seed, count, box, 13);
   stars.forEach((star, i) => {
@@ -52,14 +43,11 @@ function starField(ctx, seed, count, box, t) {
   });
 }
 
-/* ------------------------------------------------------------------ */
-/* Scene 1 — Lantern Lane at Dusk                                      */
-/* ------------------------------------------------------------------ */
+/* Scene 1 — Lantern Lane at Dusk */
 
 function paintLanternLane(ctx, variant, t) {
   const B = variant === 1;
 
-  // Dusk sky, stars and the moon.
   ctx.fillStyle = vGrad(ctx, 0, 360, [
     [0, '#1c1f4e'], [0.42, '#3d2a63'], [0.72, '#8a4a6b'], [1, '#e08a4e'],
   ]);
@@ -67,7 +55,6 @@ function paintLanternLane(ctx, variant, t) {
   starField(ctx, seedFromWord('lane-stars'), 95, { x: 4, y: 4, w: 584, h: 205 }, t);
   drawMoon(ctx, 508, 64, B ? 17 : 25);
 
-  // Birds settling on a wire, top left. One of them is gone in the twin.
   ctx.strokeStyle = 'rgba(20,16,40,0.85)';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
@@ -78,7 +65,6 @@ function paintLanternLane(ctx, variant, t) {
   if (!B) drawBird(ctx, 104, 72, 0.78, '#54406b', '#b39ec4', '#3d2c52');
   drawBird(ctx, 140, 68, 0.85, '#3d3a63', '#8d86b8', '#2c2950');
 
-  // Distant rooftops across the middle distance.
   ctx.fillStyle = '#2e2450';
   ctx.beginPath();
   ctx.moveTo(0, 330);
@@ -96,7 +82,6 @@ function paintLanternLane(ctx, variant, t) {
     ctx.fillRect(w.x, w.y, 5, 7);
   }
 
-  // The clock tower at the end of the lane. Its hands tell a different time.
   ctx.fillStyle = vGrad(ctx, 150, 340, [[0, '#5d4470'], [1, '#453058']]);
   ctx.fillRect(274, 168, 52, 172);
   ctx.fillStyle = '#33254d';
@@ -125,7 +110,6 @@ function paintLanternLane(ctx, variant, t) {
   drawWindow(ctx, 288, 238, 24, 36, true, '#33254d');
   drawWindow(ctx, 288, 292, 24, 36, false, '#33254d');
 
-  // Houses framing the lane, left side.
   paintLaneHouse(ctx, {
     x: -6, wallY: 168, w: 140, wall: ['#7a4a63', '#5d3850'], roof: '#3a2b52',
     roofPeak: 118, chimney: true,
@@ -141,7 +125,6 @@ function paintLanternLane(ctx, variant, t) {
       { x: 144, y: 224, lit: !B }, { x: 188, y: 224, lit: true },
     ],
   });
-  // A warm shopfront behind the market stall.
   fillRoundRect(ctx, 138, 302, 84, 66, 4, '#4a2f22');
   ctx.fillStyle = vGrad(ctx, 306, 364, [[0, '#ffdf9e'], [1, '#e89a4a']]);
   ctx.fillRect(143, 307, 74, 56);
@@ -153,7 +136,6 @@ function paintLanternLane(ctx, variant, t) {
   ctx.strokeRect(143, 307, 74, 56);
   strokeLine(ctx, 180, 307, 180, 363, 3, '#4a2f22');
 
-  // Houses framing the lane, right side.
   paintLaneHouse(ctx, {
     x: 366, wallY: 192, w: 108, wall: ['#66508a', '#4f3d6e'], roof: '#33254d',
     roofPeak: 148, chimney: false,
@@ -168,7 +150,6 @@ function paintLanternLane(ctx, variant, t) {
       { x: 490, y: 188, lit: true }, { x: 538, y: 188, lit: true },
     ],
   });
-  // The bakery shopfront, its awning and its hanging sign.
   drawAwning(ctx, 480, 276, 104, 30, '#c94f4f', '#f7ead0', 8);
   fillRoundRect(ctx, 484, 312, 96, 66, 4, '#4a2f22');
   ctx.fillStyle = vGrad(ctx, 316, 374, [[0, '#ffdf9e'], [1, '#e89a4a']]);
@@ -182,11 +163,9 @@ function paintLanternLane(ctx, variant, t) {
   strokeLine(ctx, 532, 317, 532, 373, 3, '#4a2f22');
   drawHangingSign(ctx, 484, 234, 96, 30, B ? 'BAKFRY' : 'BAKERY', '#5d3a22', '#ffd9a0');
 
-  // A front door with a lantern beside it, on the right of the lane.
   paintLaneDoor(ctx, 402, 340, '#7a3b4d');
   drawPaperLantern(ctx, 452, 334, 11, '#ff8fa3', '#d95d7e', Math.sin(t * 1.3 + 2) * 0.05);
 
-  // The cobbled street, a puddle catching the light.
   ctx.fillStyle = vGrad(ctx, 338, 444, [[0, '#55436e'], [1, '#372b4e']]);
   ctx.fillRect(0, 338, PANEL_W, PANEL_H - 338);
   ctx.fillStyle = 'rgba(255,190,110,0.10)';
@@ -205,7 +184,6 @@ function paintLanternLane(ctx, variant, t) {
   fillEllipse(ctx, 318, 408, 26, 5.5, 'rgba(255,205,130,0.4)');
   drawSparkle(ctx, 344, 407, 6, '#ffeec2', 0.65 + 0.35 * Math.sin(t * 3));
 
-  // The market stall, bottom left: awning, crates of fruit and bread.
   drawAwning(ctx, 14, 302, 198, 36, '#c94f4f', '#f7ead0', 8);
   strokeLine(ctx, 26, 338, 26, 404, 5, '#5d3a22');
   strokeLine(ctx, 200, 338, 200, 404, 5, '#5d3a22');
@@ -223,7 +201,6 @@ function paintLanternLane(ctx, variant, t) {
   drawPaperLantern(ctx, 206, 344, 10, '#e8574a', '#c0392b', Math.sin(t * 1.4 + 1) * 0.05);
   drawSparkle(ctx, 96, 330, 5, '#ffeec2', 0.5 + 0.4 * Math.sin(t * 2.6 + 1));
 
-  // Stone steps and the lane cat, wearing a bow in one twin only.
   fillRoundRect(ctx, 214, 414, 66, 30, 4, '#5d5470');
   fillRoundRect(ctx, 224, 396, 52, 22, 4, '#6b6282');
   fillRoundRect(ctx, 234, 380, 38, 18, 4, '#7a7094');
@@ -240,8 +217,6 @@ function paintLanternLane(ctx, variant, t) {
   drawPottedPlant(ctx, 296, 432, 0.9, '#35704a', '#c9a0e8');
   drawPottedPlant(ctx, 566, 430, 0.95, '#3f7d4e', '#ff8fa3');
 
-  // Two strings of paper lanterns over the lane. One changes colour,
-  // and one lantern on the lower string is missing altogether.
   lanternString(ctx, 24, 126, 568, 110, 44, [
     { u: 0.07, r: 15, body: '#e8574a', rib: '#c0392b' },
     { u: 0.23, r: 16, body: '#ffb84d', rib: '#d97e26' },
@@ -259,12 +234,10 @@ function paintLanternLane(ctx, variant, t) {
   ], t);
 }
 
-/** One house of Lantern Lane: walls, pitched roof, chimney, windows. */
 function paintLaneHouse(ctx, house) {
   const { x, wallY, w, wall, roof, roofPeak, chimney, windows } = house;
   ctx.fillStyle = vGrad(ctx, wallY, PANEL_H, [[0, wall[0]], [1, wall[1]]]);
   ctx.fillRect(x, wallY, w, PANEL_H - wallY);
-  // faint brick courses
   ctx.strokeStyle = 'rgba(30,18,30,0.13)';
   ctx.lineWidth = 1.4;
   for (let y = wallY + 16; y < PANEL_H; y += 17) {
@@ -296,7 +269,6 @@ function paintLaneHouse(ctx, house) {
   for (const win of windows) drawWindow(ctx, win.x, win.y, 30, 42, win.lit, '#3a2a3d');
 }
 
-/** An arched front door with a round window and a brass knob. */
 function paintLaneDoor(ctx, x, y, colour) {
   ctx.fillStyle = '#3a2a3d';
   ctx.beginPath();
@@ -325,7 +297,6 @@ function paintLaneDoor(ctx, x, y, colour) {
   fillRoundRect(ctx, x - 6, y + 84, 46, 7, 2.5, '#5d5470');
 }
 
-/** A wooden crate heaped with round fruit. */
 function paintFruitCrate(ctx, cx, baseY, fruit, shade) {
   const rng = makeRng(seedFromWord('crate' + cx));
   for (let i = 0; i < 9; i++) {
@@ -364,14 +335,11 @@ const SCENE_LANTERN_LANE = {
   ],
 };
 
-/* ------------------------------------------------------------------ */
-/* Scene 2 — The Cozy Bakery                                           */
-/* ------------------------------------------------------------------ */
+/* Scene 2 — The Cozy Bakery */
 
 function paintCozyBakery(ctx, variant, t) {
   const B = variant === 1;
 
-  // Warm plaster wall, wainscot and floorboards.
   ctx.fillStyle = vGrad(ctx, 0, 444, [[0, '#f6e7c8'], [0.62, '#eed9ae'], [1, '#e2c48e']]);
   ctx.fillRect(0, 0, PANEL_W, PANEL_H);
   const wallpaper = scatterPoints(seedFromWord('bakery-wallpaper'), 60,
@@ -394,16 +362,13 @@ function paintCozyBakery(ctx, variant, t) {
   }
   fillRoundRect(ctx, 0, 330, PANEL_W, 9, 3, '#8a5a33');
 
-  // Bunting across the top of the room; one flag changes colour.
   drawBunting(ctx, 18, 22, 574, 22, 26,
     ['#c94f4f', '#ffb84d', '#3fb8a6', '#ff8fa3', '#7a9e43', '#c94f4f',
      '#ffb84d', '#3fb8a6', B ? '#3f7dc9' : '#ff8fa3', '#7a9e43', '#c94f4f', '#ffb84d'], 12);
 
-  // The arched window: night outside, curtains, a plant on the sill.
   paintBakeryWindow(ctx, t);
   drawPottedPlant(ctx, 126, 306, 1.08, '#3f7d4e', B ? '#ffd166' : '#ff8fa3');
 
-  // A framed painting of sunrise over hills — or is it moonrise?
   fillRoundRect(ctx, 216, 108, 72, 70, 4, '#7a4a21');
   fillRoundRect(ctx, 221, 113, 62, 60, 3, '#f7ead0');
   ctx.save();
@@ -431,11 +396,9 @@ function paintCozyBakery(ctx, variant, t) {
   ctx.fill();
   ctx.restore();
 
-  // Pendant lamps. The left one has gone out in the twin.
   paintPendantLamp(ctx, 262, !B, t);
   paintPendantLamp(ctx, 500, true, t);
 
-  // The chalkboard menu. One price has been rubbed out and rewritten.
   fillRoundRect(ctx, 302, 92, 154, 128, 6, '#7a4a21');
   fillRoundRect(ctx, 308, 98, 142, 116, 4, '#2f4038');
   ctx.fillStyle = '#f7ead0';
@@ -460,7 +423,6 @@ function paintCozyBakery(ctx, variant, t) {
   });
   drawSparkle(ctx, 330, 204, 5, '#f7ead0', 0.7);
 
-  // The wall clock, keeping bakery time in one twin and later in the other.
   fillCircle(ctx, 532, 132, 32, '#7a4a21');
   fillCircle(ctx, 532, 132, 27, '#fbf3dd');
   for (let i = 0; i < 12; i++) {
@@ -473,7 +435,6 @@ function paintCozyBakery(ctx, variant, t) {
   strokeLine(ctx, 532, 132, 532 + Math.sin(minuteAngle) * 20, 132 - Math.cos(minuteAngle) * 20, 2.8, '#3a2c22');
   fillCircle(ctx, 532, 132, 3.2, '#c0392b');
 
-  // Shelves of loaves and jam jars. A loaf is missing; a jam changed flavour.
   paintBakeryShelf(ctx, 368, 240);
   drawLoaf(ctx, 400, 238, 46, '#d99a4e', '#b5762f');
   if (!B) drawLoaf(ctx, 450, 238, 46, '#c9853e', '#a5662a');
@@ -487,7 +448,6 @@ function paintCozyBakery(ctx, variant, t) {
   drawLoaf(ctx, 500, 306, 44, '#d99a4e', '#b5762f');
   drawLoaf(ctx, 546, 306, 40, '#c9853e', '#a5662a');
 
-  // The counter with its glass case of pastries.
   ctx.fillStyle = vGrad(ctx, 360, 444, [[0, '#96603a'], [1, '#71451f']]);
   ctx.fillRect(232, 360, 360, 84);
   fillRoundRect(ctx, 226, 350, 372, 14, 5, '#b57a45');
@@ -497,7 +457,6 @@ function paintCozyBakery(ctx, variant, t) {
     roundRectPath(ctx, 248 + i * 88, 378, 72, 52, 6);
     ctx.stroke();
   }
-  // pastries behind glass, left of the counter top
   fillRoundRect(ctx, 240, 306, 128, 46, 6, 'rgba(200,228,240,0.30)');
   ctx.strokeStyle = '#8a5a33';
   ctx.lineWidth = 3;
@@ -517,15 +476,12 @@ function paintCozyBakery(ctx, variant, t) {
   ctx.closePath();
   ctx.fill();
 
-  // Teapot and cups, steam curling up.
   paintTeapot(ctx, 404, 350, '#3fb8a6', '#2b8a7a', t);
   paintTeacup(ctx, 442, 350, '#ff8fa3');
   paintTeacup(ctx, 468, 350, '#7a9e43');
 
-  // The celebration cake on its stand — a layer short in the twin.
   paintLayerCake(ctx, 538, 350, B);
 
-  // A round rug and the bakery cat asleep on it, chef hat and all.
   fillEllipse(ctx, 128, 410, 108, 27, '#a53a4d');
   fillEllipse(ctx, 128, 410, 88, 20.5, '#c94f63');
   fillEllipse(ctx, 128, 410, 64, 14.5, '#e07a8a');
@@ -541,7 +497,6 @@ function paintCozyBakery(ctx, variant, t) {
   ctx.fillText('Z', 208, 348 + zFloat * 1.3);
 }
 
-/** The bakery's arched window with curtains and the night beyond. */
 function paintBakeryWindow(ctx, t) {
   const x = 52, y = 82, w = 148, h = 222;
   ctx.fillStyle = '#7a4a21';
@@ -582,13 +537,11 @@ function paintBakeryWindow(ctx, t) {
     ctx.fillRect(d.x, d.y, 4.5, 6);
   }
   ctx.restore();
-  // muntins
   ctx.strokeStyle = '#7a4a21';
   ctx.lineWidth = 4;
   strokeLine(ctx, x + w / 2, y + 16, x + w / 2, y + h, 4, '#7a4a21');
   strokeLine(ctx, x, y + 118, x + w, y + 118, 4, '#7a4a21');
   strokeLine(ctx, x, y + 186, x + w, y + 186, 4, '#7a4a21');
-  // curtains, gathered at the sides with tiebacks
   for (const side of [0, 1]) {
     const cx = side === 0 ? x + 4 : x + w - 4;
     const dir = side === 0 ? 1 : -1;
@@ -613,7 +566,6 @@ function paintBakeryWindow(ctx, t) {
   fillRoundRect(ctx, x - 12, y + h, w + 24, 9, 3, '#8a5a33');
 }
 
-/** A hanging pendant lamp; dark when `lit` is false. */
 function paintPendantLamp(ctx, x, lit, t) {
   strokeLine(ctx, x, 0, x, 58, 2.6, '#5d4030');
   if (lit) glowWash(ctx, x, 92, 62, '#ffbe5a', 0.42 + 0.05 * Math.sin(t * 2.2 + x));
@@ -629,7 +581,6 @@ function paintPendantLamp(ctx, x, lit, t) {
   fillCircle(ctx, x, 93, 7, lit ? '#fff3d0' : '#6b7688');
 }
 
-/** A wooden wall shelf with brackets. */
 function paintBakeryShelf(ctx, x, y) {
   fillRoundRect(ctx, x, y, 212, 9, 3, '#8a5a33');
   fillRoundRect(ctx, x, y, 212, 3.5, 2, '#a5713f');
@@ -644,7 +595,6 @@ function paintBakeryShelf(ctx, x, y) {
   }
 }
 
-/** A round teapot with curling steam. */
 function paintTeapot(ctx, x, baseY, body, shade, t) {
   fillEllipse(ctx, x, baseY - 15, 21, 16.5, body);
   fillEllipse(ctx, x - 6, baseY - 20, 10, 8, shade);
@@ -675,7 +625,6 @@ function paintTeapot(ctx, x, baseY, body, shade, t) {
   }
 }
 
-/** A teacup on a saucer. */
 function paintTeacup(ctx, x, baseY, colour) {
   fillEllipse(ctx, x, baseY - 1.5, 13, 3.4, '#f7ead0');
   ctx.fillStyle = colour;
@@ -694,7 +643,6 @@ function paintTeacup(ctx, x, baseY, colour) {
   ctx.stroke();
 }
 
-/** A layered celebration cake on a stand; `short` drops the top layer. */
 function paintLayerCake(ctx, x, baseY, short) {
   strokeLine(ctx, x, baseY - 16, x, baseY - 2, 5, '#c9ced8');
   fillEllipse(ctx, x, baseY - 2, 17, 4, '#aab2c2');
@@ -708,7 +656,6 @@ function paintLayerCake(ctx, x, baseY, short) {
   for (const layer of layers) {
     fillRoundRect(ctx, x - layer.w / 2, y - layer.h, layer.w, layer.h, 5, layer.c);
     fillEllipse(ctx, x, y - layer.h + 2, layer.w / 2, 6, layer.top);
-    // icing drips
     ctx.fillStyle = layer.top;
     for (let i = 0; i < 5; i++) {
       const dx = x - layer.w / 2 + 8 + i * (layer.w - 16) / 4;
@@ -723,17 +670,14 @@ function paintLayerCake(ctx, x, baseY, short) {
   }
 }
 
-/** A cat curled asleep, breathing slowly. */
 function drawSleepingCat(ctx, x, y, s, fur, shade, t) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
   const breath = 1 + Math.sin(t * 1.6) * 0.018;
   ctx.scale(1, breath);
-  // curled body
   fillEllipse(ctx, 0, -10, 37, 19, fur);
   fillEllipse(ctx, -8, -15, 26, 14, shade);
-  // stripes
   ctx.strokeStyle = 'rgba(140,84,20,0.55)';
   ctx.lineWidth = 3.4;
   ctx.lineCap = 'round';
@@ -743,7 +687,6 @@ function drawSleepingCat(ctx, x, y, s, fur, shade, t) {
     ctx.quadraticCurveTo(dx + 3, -18, dx + 1, -9);
     ctx.stroke();
   }
-  // tail wrapped around the front
   ctx.strokeStyle = fur;
   ctx.lineWidth = 8;
   ctx.beginPath();
@@ -759,7 +702,6 @@ function drawSleepingCat(ctx, x, y, s, fur, shade, t) {
     ctx.lineTo(dx + 2, 7);
     ctx.stroke();
   }
-  // head resting on paws
   fillCircle(ctx, 33, -13, 14.5, fur);
   ctx.fillStyle = fur;
   ctx.beginPath();
@@ -782,7 +724,6 @@ function drawSleepingCat(ctx, x, y, s, fur, shade, t) {
   ctx.restore();
 }
 
-/** A puffy white chef hat. */
 function paintChefHat(ctx, x, y, s) {
   ctx.save();
   ctx.translate(x, y);
@@ -818,14 +759,11 @@ const SCENE_COZY_BAKERY = {
   ],
 };
 
-/* ------------------------------------------------------------------ */
-/* Scene 3 — Koi Pond Garden                                           */
-/* ------------------------------------------------------------------ */
+/* Scene 3 — Koi Pond Garden */
 
 function paintKoiPond(ctx, variant, t) {
   const B = variant === 1;
 
-  // Pond water, deepening toward the bottom, with drifting light.
   ctx.fillStyle = vGrad(ctx, 0, PANEL_H, [
     [0, '#2a7d8c'], [0.45, '#1d6478'], [1, '#123f52'],
   ]);
@@ -849,7 +787,6 @@ function paintKoiPond(ctx, variant, t) {
     }
   });
 
-  // The far bank: grass, a bamboo fence and shoreline rocks.
   ctx.fillStyle = vGrad(ctx, 0, 86, [[0, '#4a8a52'], [1, '#356b40']]);
   ctx.beginPath();
   ctx.moveTo(0, 0);
@@ -870,7 +807,6 @@ function paintKoiPond(ctx, variant, t) {
   strokeLine(ctx, 382, 56, 592, 52, 4, '#5d7a3e');
   paintPondRocks(ctx, [[36, 92, 30], [86, 84, 24], [140, 90, 20], [470, 84, 22], [528, 88, 28], [574, 96, 24]]);
 
-  // A little waterfall tumbling in at the back left.
   paintPondRocks(ctx, [[52, 118, 34], [104, 112, 27], [78, 140, 30]]);
   ctx.strokeStyle = 'rgba(220,245,250,0.85)';
   ctx.lineCap = 'round';
@@ -887,7 +823,6 @@ function paintKoiPond(ctx, variant, t) {
   fillEllipse(ctx, 66, 156, 16, 6, 'rgba(255,255,255,0.7)');
   fillEllipse(ctx, 96, 163, 13, 5, 'rgba(255,255,255,0.6)');
 
-  // The maple tree leaning over the water, wind chime on a low branch.
   ctx.strokeStyle = '#5d4030';
   ctx.lineCap = 'round';
   ctx.lineWidth = 15;
@@ -916,7 +851,6 @@ function paintKoiPond(ctx, variant, t) {
   }
   if (!B) paintWindChime(ctx, 172, 100, t);
 
-  // The arched bridge, with a lantern hanging beneath it in one twin.
   paintBridge(ctx);
   if (!B) {
     strokeLine(ctx, 300, 164, 300, 184, 2.2, '#4a3626');
@@ -928,7 +862,6 @@ function paintKoiPond(ctx, variant, t) {
     }
   }
 
-  // Stone lantern on the right bank, lit or dark, and its reflection.
   paintPondRocks(ctx, [[486, 252, 26], [552, 256, 30], [520, 264, 24]]);
   drawStoneLantern(ctx, 518, 252, 1.06, !B);
   for (let i = 0; i < 5; i++) {
@@ -940,11 +873,9 @@ function paintKoiPond(ctx, variant, t) {
   drawGrassTuft(ctx, 36, 262, 1.15, '#3f8a52', seedFromWord('grass-c'));
   paintPondRocks(ctx, [[22, 300, 26], [14, 352, 30], [580, 372, 28], [566, 420, 34], [30, 424, 32]]);
 
-  // Irises at the water's edge; their blooms change colour.
   paintIrises(ctx, 556, 356, B ? '#f4f0fa' : '#8a6dd6');
   paintIrises(ctx, 44, 386, '#8a6dd6');
 
-  // Koi gliding under the surface. One changed colour, one swam away.
   paintSwimmingKoi(ctx, 182, 332, 1.02, -0.42,
     B ? '#f4f1e8' : '#f08a2e', B ? '#4a7dc9' : '#f7ead0', t, 0);
   if (!B) paintSwimmingKoi(ctx, 432, 254, 0.86, 2.65, '#f7ead0', '#c94f3d', t, 2.1);
@@ -953,7 +884,6 @@ function paintKoiPond(ctx, variant, t) {
   paintSwimmingKoi(ctx, 500, 344, 0.72, -2.25, '#f08a2e', '#c94f3d', t, 5.4);
   paintSwimmingKoi(ctx, 238, 196, 0.66, 2.9, '#f7ead0', '#3d3a63', t, 3.3);
 
-  // Lily pads, a lotus bloom and a frog keeping watch.
   drawLilyPad(ctx, 452, 302, 30, 2.4, false);
   drawLilyPad(ctx, 96, 200, 24, 0.6, false);
   drawLilyPad(ctx, 502, 398, 27, 4.1, false);
@@ -962,17 +892,14 @@ function paintKoiPond(ctx, variant, t) {
   drawLilyPad(ctx, 332, 370, 39, 1.2, !B);
   drawLilyPad(ctx, 212, 394, 28, 3.4, false);
 
-  // Stepping stones across the shallows; the middle one is gone in the twin.
   paintSteppingStone(ctx, 168, 424, 34);
   if (!B) paintSteppingStone(ctx, 252, 432, 37);
   paintSteppingStone(ctx, 338, 424, 34);
   paintSteppingStone(ctx, 420, 432, 30);
 
-  // A dragonfly hovering by the bridge, red in one twin, blue in the other.
   paintDragonfly(ctx, 454, 128 + Math.sin(t * 2.6) * 3.5, B ? '#4a7dc9' : '#d94f4f', t);
 }
 
-/** A cluster of shoreline rocks with mossy tops. */
 function paintPondRocks(ctx, rocks) {
   for (const [x, y, r] of rocks) {
     fillEllipse(ctx, x, y + r * 0.32, r * 1.08, r * 0.34, 'rgba(10,40,52,0.35)');
@@ -989,14 +916,12 @@ function paintPondRocks(ctx, rocks) {
   }
 }
 
-/** The red arched bridge with plank deck and railed sides. */
 function paintBridge(ctx) {
   const deckY = (u) => {
     const x = 148 + u * 304;
     const y = (1 - u) * (1 - u) * 202 + 2 * (1 - u) * u * 118 + u * u * 202;
     return { x, y };
   };
-  // shadow on the water
   ctx.save();
   ctx.globalAlpha = 0.3;
   ctx.strokeStyle = '#0a2e3d';
@@ -1009,13 +934,11 @@ function paintBridge(ctx) {
   }
   ctx.stroke();
   ctx.restore();
-  // support posts into the water
   for (const u of [0.16, 0.5, 0.84]) {
     const p = deckY(u);
     fillRoundRect(ctx, p.x - 6, p.y + 8, 12, 52, 4, '#6e3a2c');
     fillEllipse(ctx, p.x, p.y + 62, 20, 5, 'rgba(190,238,242,0.4)');
   }
-  // deck band
   ctx.strokeStyle = '#8a4433';
   ctx.lineWidth = 17;
   ctx.lineCap = 'round';
@@ -1033,7 +956,6 @@ function paintBridge(ctx) {
     if (i === 0) ctx.moveTo(p.x, p.y - 2); else ctx.lineTo(p.x, p.y - 2);
   }
   ctx.stroke();
-  // deck planks
   ctx.strokeStyle = 'rgba(80,36,24,0.55)';
   ctx.lineWidth = 2.2;
   for (let i = 1; i < 16; i++) {
@@ -1043,7 +965,6 @@ function paintBridge(ctx) {
     strokeLine(ctx, p.x - Math.cos(angle) * 8, p.y - 2 - Math.sin(angle) * 8,
       p.x + Math.cos(angle) * 8, p.y - 2 + Math.sin(angle) * 8, 2.2, 'rgba(80,36,24,0.55)');
   }
-  // rails: posts and two handrails following the arc
   for (const lift of [30, 17]) {
     ctx.strokeStyle = lift === 30 ? '#b85c40' : '#9c4c34';
     ctx.lineWidth = lift === 30 ? 6.5 : 4.5;
@@ -1062,7 +983,6 @@ function paintBridge(ctx) {
   }
 }
 
-/** A glass wind chime with a paper streamer, swaying gently. */
 function paintWindChime(ctx, x, y, t) {
   const sway = Math.sin(t * 1.5) * 3.2;
   strokeLine(ctx, x, y, x + sway * 0.4, y + 14, 1.8, '#4a3626');
@@ -1098,7 +1018,6 @@ function paintWindChime(ctx, x, y, t) {
   ctx.restore();
 }
 
-/** A koi with its swimming offset and tail sweep applied. */
 function paintSwimmingKoi(ctx, x, y, s, angle, body, patch, t, phase) {
   const drift = Math.sin(t * 0.55 + phase) * 7;
   const kx = x + Math.cos(angle) * drift;
@@ -1110,7 +1029,6 @@ function paintSwimmingKoi(ctx, x, y, s, angle, body, patch, t, phase) {
   drawKoi(ctx, kx, ky, s, angle + Math.sin(t * 0.55 + phase) * 0.07, body, patch, t * 5.2 + phase);
 }
 
-/** A green frog sitting on its lily pad, throat pulsing. */
 function paintFrog(ctx, x, y, t) {
   const pulse = 1 + Math.sin(t * 2.6) * 0.08;
   fillEllipse(ctx, x, y + 8, 19, 5.5, 'rgba(10,40,52,0.3)');
@@ -1134,7 +1052,6 @@ function paintFrog(ctx, x, y, t) {
   ctx.stroke();
 }
 
-/** A clump of iris blooms on tall stems at the water's edge. */
 function paintIrises(ctx, x, baseY, bloom) {
   const rng = makeRng(seedFromWord('iris' + x));
   for (let i = 0; i < 7; i++) {
@@ -1171,7 +1088,6 @@ function paintIrises(ctx, x, baseY, bloom) {
   drawGrassTuft(ctx, x + 16, baseY + 6, 1.1, '#35704a', seedFromWord('iris-grass-b' + x));
 }
 
-/** A flat stepping stone with moss and a ripple at its rim. */
 function paintSteppingStone(ctx, x, y, r) {
   ctx.save();
   ctx.globalAlpha = 0.4;
@@ -1189,7 +1105,6 @@ function paintSteppingStone(ctx, x, y, r) {
   fillEllipse(ctx, x + r * 0.36, y + r * 0.08, r * 0.24, r * 0.1, 'rgba(255,255,255,0.3)', -0.1);
 }
 
-/** A dragonfly with glassy double wings, hovering. */
 function paintDragonfly(ctx, x, y, body, t) {
   const flutter = Math.sin(t * 26) * 0.16;
   ctx.save();
@@ -1247,5 +1162,5 @@ const SCENE_KOI_POND = {
   ],
 };
 
-/** All three scenes, in play order. */
+/** All scenes, in play order. */
 const SCENES = [SCENE_LANTERN_LANE, SCENE_COZY_BAKERY, SCENE_KOI_POND];

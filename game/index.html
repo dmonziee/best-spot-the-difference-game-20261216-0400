@@ -3,155 +3,119 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Twin Lanterns — Spot the Difference</title>
+<title>Lumi's Twin Lanterns — Spot the Difference</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 52'%3E%3Cellipse cx='20' cy='26' rx='13' ry='15' fill='%23ffb84d'/%3E%3Cellipse cx='20' cy='26' rx='6' ry='15' fill='%23ffe3ae'/%3E%3Crect x='13' y='7' width='14' height='4' rx='1.5' fill='%237a4a21'/%3E%3Crect x='14' y='40' width='12' height='4' rx='1.5' fill='%237a4a21'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
-
-  <header id="topbar">
-    <div id="brand">
-      <svg id="brand-lantern" viewBox="0 0 40 52" aria-hidden="true">
-        <line x1="20" y1="0" x2="20" y2="7" stroke="#8a6a3b" stroke-width="2"/>
-        <rect x="13" y="7" width="14" height="4" rx="1.5" fill="#7a4a21"/>
-        <ellipse cx="20" cy="26" rx="13" ry="15" fill="#ffb84d"/>
-        <ellipse cx="20" cy="26" rx="8.5" ry="15" fill="#ffcf87"/>
-        <ellipse cx="20" cy="26" rx="4" ry="15" fill="#ffe3ae"/>
-        <path d="M8 18 Q20 23 32 18 M7.5 26 Q20 31 32.5 26 M8 34 Q20 39 32 34" fill="none" stroke="#d97e26" stroke-width="1.6"/>
-        <rect x="14" y="40" width="12" height="4" rx="1.5" fill="#7a4a21"/>
-        <line x1="20" y1="44" x2="20" y2="50" stroke="#c0392b" stroke-width="2.4"/>
-      </svg>
-      <div id="brand-text">
-        <h1>Twin Lanterns</h1>
-        <p>Spot the Difference</p>
-      </div>
-    </div>
-
-    <div id="hud" aria-live="polite">
-      <div class="hud-chip" id="hud-scene">
-        <span class="hud-label" id="hud-scene-label">Scene · Classic</span>
-        <span class="hud-value" id="hud-scene-name">Lantern Lane</span>
-      </div>
-      <div class="hud-chip hud-found" id="hud-found-chip">
-        <span class="hud-label">Differences</span>
-        <span class="hud-value" id="hud-found">Found 0 of 10 · 10 remain</span>
-      </div>
-      <div class="hud-chip">
-        <span class="hud-label">Score</span>
-        <span class="hud-value" id="hud-score">0</span>
-      </div>
-      <div class="hud-chip">
-        <span class="hud-label" id="hud-time-label">Time</span>
-        <span class="hud-value" id="hud-time">0:00</span>
-      </div>
-      <div class="hud-chip" id="hud-combo-chip">
-        <span class="hud-label">Combo</span>
-        <span class="hud-value" id="hud-combo">×1</span>
-      </div>
-      <div class="hud-chip">
-        <span class="hud-label">Accuracy</span>
-        <span class="hud-value" id="hud-accuracy">100%</span>
-      </div>
-      <div class="hud-chip">
-        <span class="hud-label">Hints</span>
-        <span class="hud-value" id="hud-hints">●●●</span>
-      </div>
-    </div>
-
-    <nav id="controls">
-      <button id="btn-hint" type="button" title="Reveal a hint (H)">Hint</button>
-      <button id="btn-zoom" type="button" title="Magnifier lens (Z)" aria-pressed="false">Zoom</button>
-      <button id="btn-pause" type="button" title="Pause (P)">Pause</button>
-      <button id="btn-sound" type="button" title="Sound on/off (M)">Sound: On</button>
-      <button id="btn-restart" type="button" title="Restart this scene (R)">Restart</button>
-      <button id="btn-menu" type="button" title="Back to the title screen">Menu</button>
-    </nav>
-  </header>
-
-  <main id="stage-wrap">
-    <canvas id="stage" width="1240" height="520" tabindex="0"
-      aria-label="Two nearly identical pictures. Click a difference in either picture to mark it."></canvas>
-
-    <section id="overlay-title" class="overlay">
-      <div class="card card-wide">
-        <h2 class="game-title">Twin Lanterns</h2>
-        <p class="game-subtitle" id="title-subtitle">A spot-the-difference hunt in six lamplit scenes</p>
-        <p class="howto">
-          Two pictures hang side by side, alike in every brushstroke but a few.
-          Click each difference in either picture and a ring marks it in both.
-          Chain finds for combo points — wrong clicks cost you.
-        </p>
-        <div id="difficulty-select" role="group" aria-label="Choose a difficulty"></div>
-        <div id="level-select" role="group" aria-label="Choose a scene"></div>
-        <div class="card-actions">
-          <button id="btn-play-all" type="button" class="primary">Play all 6 scenes</button>
-        </div>
-        <p class="keys-line">
-          Mouse: click a difference &nbsp;·&nbsp; Arrows / WASD + Enter: crosshair &nbsp;·&nbsp;
-          H: hint &nbsp;·&nbsp; Z: magnifier &nbsp;·&nbsp; P: pause &nbsp;·&nbsp; M: mute
-        </p>
-      </div>
-    </section>
-
-    <section id="overlay-pause" class="overlay hidden">
-      <div class="card">
-        <h2>Paused</h2>
-        <p class="howto">The lanterns wait. The clock is stopped.</p>
-        <div class="card-actions column">
-          <button id="btn-resume" type="button" class="primary">Keep hunting</button>
-          <button id="btn-pause-restart" type="button">Restart this scene</button>
-          <button id="btn-pause-menu" type="button">Back to title</button>
-        </div>
-      </div>
-    </section>
-
-    <section id="overlay-level" class="overlay hidden">
-      <div class="card">
-        <h2 id="level-done-title">Scene complete!</h2>
-        <div id="level-stars" class="stars" aria-label="Star rating"></div>
-        <dl class="stat-grid six">
-          <div><dt>Time</dt><dd id="level-stat-time">0:00</dd></div>
-          <div><dt>Accuracy</dt><dd id="level-stat-accuracy">100%</dd></div>
-          <div><dt>Mistakes</dt><dd id="level-stat-mistakes">0</dd></div>
-          <div><dt>Time bonus</dt><dd id="level-stat-bonus">+0</dd></div>
-          <div><dt>Score</dt><dd id="level-stat-score">0</dd></div>
-          <div><dt>Best time</dt><dd id="level-stat-best">—</dd></div>
-        </dl>
-        <div class="card-actions">
-          <button id="btn-next-level" type="button" class="primary">Next scene</button>
-          <button id="btn-level-menu" type="button">Title</button>
-        </div>
-      </div>
-    </section>
-
-    <section id="overlay-win" class="overlay hidden">
-      <div class="card card-wide">
-        <h2 class="game-title small">Every lantern lit!</h2>
-        <p class="game-subtitle" id="win-subtitle">You found every difference in all six scenes.</p>
-        <div id="win-stars" class="stars big" aria-label="Overall star rating"></div>
-        <div id="win-breakdown" aria-label="Per-scene results"></div>
-        <dl class="stat-grid six">
-          <div><dt>Total score</dt><dd id="win-stat-score">0</dd></div>
-          <div><dt>Total time</dt><dd id="win-stat-time">0:00</dd></div>
-          <div><dt>Accuracy</dt><dd id="win-stat-accuracy">100%</dd></div>
-          <div><dt>Best combo</dt><dd id="win-stat-combo">×1</dd></div>
-          <div><dt>Difficulty</dt><dd id="win-stat-difficulty">Classic</dd></div>
-          <div><dt>Hints used</dt><dd id="win-stat-hints">0</dd></div>
-        </dl>
-        <div class="card-actions">
-          <button id="btn-win-again" type="button" class="primary">Play again</button>
-          <button id="btn-win-menu" type="button">Title</button>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer id="statusbar">
-    <div id="progress-dots" aria-hidden="true"></div>
-    <p id="status-line">Find every difference hiding between the two pictures.</p>
-  </footer>
-
+<header id="topbar">
+<div id="brand">
+<svg id="brand-lantern" viewBox="0 0 40 52" aria-hidden="true"><line x1="20" y1="0" x2="20" y2="7" stroke="#8a6a3b" stroke-width="2"/><rect x="13" y="7" width="14" height="4" rx="1.5" fill="#7a4a21"/><ellipse cx="20" cy="26" rx="13" ry="15" fill="#ffb84d"/><ellipse cx="20" cy="26" rx="8.5" ry="15" fill="#ffcf87"/><ellipse cx="20" cy="26" rx="4" ry="15" fill="#ffe3ae"/><path d="M8 18 Q20 23 32 18 M7.5 26 Q20 31 32.5 26 M8 34 Q20 39 32 34" fill="none" stroke="#d97e26" stroke-width="1.6"/><rect x="14" y="40" width="12" height="4" rx="1.5" fill="#7a4a21"/><line x1="20" y1="44" x2="20" y2="50" stroke="#c0392b" stroke-width="2.4"/></svg>
+<div id="brand-text"><h1>Lumi's Twin Lanterns</h1><p>Story journey</p></div>
+</div>
+<div id="hud" aria-live="polite">
+<div class="hud-chip" id="hud-scene"><span class="hud-label" id="hud-scene-label">Scene · Classic</span><span class="hud-value" id="hud-scene-name">Lantern Lane</span></div>
+<div class="hud-chip hud-found" id="hud-found-chip"><span class="hud-label">Differences</span><span class="hud-value" id="hud-found">Found 0 of 10 · 10 remain</span></div>
+<div class="hud-chip"><span class="hud-label">Score</span><span class="hud-value" id="hud-score">0</span></div>
+<div class="hud-chip"><span class="hud-label" id="hud-time-label">Time</span><span class="hud-value" id="hud-time">0:00</span></div>
+<div class="hud-chip" id="hud-combo-chip"><span class="hud-label">Combo</span><span class="hud-value" id="hud-combo">×1</span></div>
+<div class="hud-chip"><span class="hud-label">Accuracy</span><span class="hud-value" id="hud-accuracy">100%</span></div>
+<div class="hud-chip"><span class="hud-label">Hints</span><span class="hud-value" id="hud-hints">●●●</span></div>
+</div>
+<nav id="controls">
+<button id="btn-hint" type="button" title="Reveal a hint (H)">Hint</button>
+<button id="btn-blink" type="button" title="Blink compare (B)" aria-pressed="false">Blink</button>
+<button id="btn-zoom" type="button" title="Magnifier lens (Z)" aria-pressed="false">Zoom</button>
+<button id="btn-pause" type="button" title="Pause (P)">Pause</button>
+<button id="btn-sound" type="button" title="Sound on/off (M)">Sound: On</button>
+<button id="btn-restart" type="button" title="Restart this scene (R)">Restart</button>
+<button id="btn-menu" type="button" title="Back to the title screen">Menu</button>
+</nav>
+</header>
+<main id="stage-wrap">
+<canvas id="stage" width="1240" height="520" tabindex="0" aria-label="Two nearly identical pictures. Click a difference in either."></canvas>
+<section id="overlay-title" class="overlay"><div class="card card-wide">
+<h2 class="game-title">Lumi's Twin Lanterns</h2>
+<p class="game-subtitle" id="title-subtitle">A story journey of spot-the-difference in six lamplit scenes</p>
+<div class="story-line"><span class="guide-avatar" aria-hidden="true"></span><span id="story-text">Lumi: Nox tangled my twin lanterns — help me relight the journey!</span></div>
+<p class="howto">Click a difference in either picture — a ring marks both. Chain combos; misses cost you.</p>
+<div id="journey-map"></div>
+<div class="select-row">
+<div id="difficulty-select" role="group" aria-label="Choose a difficulty"></div>
+<div id="mode-select" role="group" aria-label="Choose a mode"></div>
+<button id="btn-album" type="button">Difference Album</button>
+</div>
+<div id="level-select" role="group" aria-label="Choose a scene"></div>
+<div class="card-actions"><button id="btn-play-all" type="button" class="primary">Play all 6 scenes</button></div>
+<p class="keys-line">Click · Arrows/WASD+Enter crosshair · B blink · H hint · Z zoom · P pause · M mute — story, Race vs Nox, Album</p>
+</div></section>
+<section id="overlay-pause" class="overlay hidden"><div class="card">
+<h2>Paused</h2><p class="howto">The lanterns wait. The clock is stopped.</p>
+<div class="card-actions column">
+<button id="btn-resume" type="button" class="primary">Keep hunting</button>
+<button id="btn-pause-restart" type="button">Restart this scene</button>
+<button id="btn-pause-menu" type="button">Back to title</button>
+</div>
+</div></section>
+<section id="overlay-level" class="overlay hidden"><div class="card">
+<h2 id="level-done-title">Scene complete!</h2>
+<div id="level-stars" class="stars" aria-label="Star rating"></div>
+<p id="level-story" class="story-line"></p>
+<dl class="stat-grid">
+<div><dt>Time</dt><dd id="level-stat-time">0:00</dd></div>
+<div><dt>Accuracy</dt><dd id="level-stat-accuracy">100%</dd></div>
+<div><dt>Mistakes</dt><dd id="level-stat-mistakes">0</dd></div>
+<div><dt>Time bonus</dt><dd id="level-stat-bonus">+0</dd></div>
+<div><dt>Score</dt><dd id="level-stat-score">0</dd></div>
+<div><dt>Best time</dt><dd id="level-stat-best">—</dd></div>
+</dl>
+<div class="card-actions">
+<button id="btn-next-level" type="button" class="primary">Next scene</button>
+<button id="btn-level-menu" type="button">Title</button>
+</div>
+</div></section>
+<section id="overlay-win" class="overlay hidden"><div class="card card-wide">
+<h2 class="game-title small">Every lantern lit!</h2>
+<p class="game-subtitle" id="win-subtitle">You found every difference in all six scenes.</p>
+<p id="win-story" class="story-line">Lumi: The twin lanterns shine as one again — thank you!</p>
+<div id="win-stars" class="stars big" aria-label="Overall star rating"></div>
+<div id="win-breakdown" aria-label="Per-scene results"></div>
+<dl class="stat-grid">
+<div><dt>Total score</dt><dd id="win-stat-score">0</dd></div>
+<div><dt>Total time</dt><dd id="win-stat-time">0:00</dd></div>
+<div><dt>Accuracy</dt><dd id="win-stat-accuracy">100%</dd></div>
+<div><dt>Best combo</dt><dd id="win-stat-combo">×1</dd></div>
+<div><dt>Difficulty</dt><dd id="win-stat-difficulty">Classic</dd></div>
+<div><dt>Hints used</dt><dd id="win-stat-hints">0</dd></div>
+</dl>
+<div class="card-actions">
+<button id="btn-win-again" type="button" class="primary">Play again</button>
+<button id="btn-win-menu" type="button">Title</button>
+</div>
+</div></section>
+<section id="overlay-album" class="overlay hidden"><div class="card card-wide">
+<h2 class="game-title small">Difference Album</h2>
+<p id="album-summary" class="game-subtitle">Found differences, scene by scene.</p>
+<div id="album-grid"></div>
+<div class="card-actions"><button id="btn-album-close" type="button" class="primary">Close</button></div>
+</div></section>
+<section id="overlay-lose" class="overlay hidden"><div class="card">
+<span class="guide-avatar rival-avatar big-avatar" aria-hidden="true"></span>
+<h2>Nox wins this round</h2>
+<p id="lose-text" class="howto">Nox found them all first. Blink-compare and race again!</p>
+<div class="card-actions">
+<button id="btn-lose-retry" type="button" class="primary">Race again</button>
+<button id="btn-lose-menu" type="button">Title</button>
+</div>
+</div></section>
+</main>
+<footer id="statusbar">
+<div id="progress-dots" aria-hidden="true"></div>
+<span class="guide-avatar" aria-hidden="true"></span>
+<p id="status-line">Lumi: Find every difference between the pictures.</p>
+<div id="race-bar-wrap" class="hidden"><span class="guide-avatar rival-avatar" aria-hidden="true"></span><div class="race-track"><div id="rival-fill"></div></div><span id="rival-count">Nox 0/10</span></div>
+</footer>
 </div>
 <script src="src/rng.js"></script>
 <script src="src/paint.js"></script>
@@ -160,6 +124,7 @@
 <script src="src/scene-cabin.js"></script>
 <script src="src/scene-station.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/journey.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

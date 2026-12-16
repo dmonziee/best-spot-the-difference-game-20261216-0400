@@ -1,13 +1,17 @@
-# Twin Lanterns — Spot the Difference
+# Lumi's Twin Lanterns — Spot the Difference
 
 [![make.fun · best-spot-the-difference-game-20261216-0400](https://make.fun/badge/best-spot-the-difference-game-20261216-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
 [![rank](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/dmonziee/best-spot-the-difference-game-20261216-0400/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
 [![reward](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/dmonziee/best-spot-the-difference-game-20261216-0400/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
 
-A spot-the-difference hunt in six lamplit scenes, painted entirely with
-canvas vector drawing and played offline in a desktop browser. Two pictures
-hang side by side, alike in every brushstroke but a few: click each difference
-you find — in either picture — and a golden ring marks it in both.
+A story spot-the-difference journey in six lamplit scenes, painted entirely
+with canvas vector drawing and played offline in a desktop browser. Guide
+**Lumi** from Lantern Lane to the Night Train Station, relighting six twin
+lanterns. Two pictures hang side by side, alike in every brushstroke but a
+few: click each difference you find — in either picture — and a golden ring
+marks it in both. Use **Blink Compare** to ghost the original over its twin,
+race rival **Nox** scene by scene, and journal all 60 differences in the
+Difference Album.
 
 ## The scenes
 
@@ -35,16 +39,25 @@ planted differences ever disagree.
 Pick a difficulty on the title screen — **Casual** (7 differences, 5 hints,
 gentle penalties), **Classic** (10 differences, 3 hints) or **Expert**
 (10 differences, 1 hint, steeper penalties, score ×1.5 and a 3:00 bonus
-countdown) — then play all six scenes or jump into one from its card, each
-with a live painted preview, stars earned and your best time.
+countdown) — and a mode: **Journey** follows Lumi's story and journey map, or
+**Race Nox** adds a rival who finds differences on a timer. Play all six
+scenes or jump into one from its card, each with a live painted preview,
+stars earned and your best time.
 
 - **Mouse:** click a difference in either panel. A ring marks it in both,
   sparkles burst, and the counter ticks down. Wrong clicks cost points and
   shake the frame.
 - **Keyboard:** arrows or WASD steer a crosshair between the panels,
-  Enter/Space marks, **H** spends a hint, **Z** toggles the magnifier,
+  Enter/Space marks, **B** toggles Blink Compare, **H** spends a hint,
+  **Z** toggles the magnifier, **L** opens the album on the title screen,
   **P**/Esc pauses, **M** mutes, **R** restarts the scene. Hold Shift to
   move the crosshair faster.
+- **Blink Compare:** the original smoothly ghosts over its twin so changed
+  details pop, while markers and the counter stay readable.
+- **Race Nox:** Nox's progress bar fills as the rival finds differences.
+  Finish first for a margin bonus; if Nox finishes first, retry the scene.
+- **Difference Album:** every difference you ever find is journaled by name,
+  grouped by scene, with completion percentage kept between visits.
 - **Magnifier:** a circular 2× lens follows the mouse for close inspection;
   clicks still mark differences normally.
 - **Hints:** a hint rings one hiding place in teal for a few seconds and
@@ -68,8 +81,9 @@ python3 -m http.server --directory game 8080
 # then open http://localhost:8080
 ```
 
-Deterministic screenshot states are built in: `?shot=cover`, `?shot=title`,
-`?shot=scene2` and `?shot=win` render fixed mid-game moments.
+Deterministic screenshot states are built in: `?shot=cover` (Blink Compare at
+the harbour), `?shot=title` (journey map and modes), `?shot=scene5` (Race
+Nox in the Snowy Cabin) and `?shot=win` (story ending and album completion).
 
 ## Layout
 
@@ -84,8 +98,10 @@ Deterministic screenshot states are built in: `?shot=cover`, `?shot=title`,
 - `game/src/scene-harbour.js`, `scene-cabin.js`, `scene-station.js` — scenes
   four to six, same painter contract.
 - `game/src/audio.js` — WebAudio-synthesized sound.
-- `game/src/game.js` — game state, difficulties, combo scoring, magnifier,
-  input, markers, screenshot modes.
+- `game/src/journey.js` — Lumi/Nox story lines, journey map, Difference
+  Album persistence/rendering, race pacing and guide art.
+- `game/src/game.js` — game state, Blink Compare, race timer, difficulties,
+  combo scoring, magnifier, input, markers, screenshot modes.
 - `screenshots/` — real renders of the game, cover first.
 
 ## License
