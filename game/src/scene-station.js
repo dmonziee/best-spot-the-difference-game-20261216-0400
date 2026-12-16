@@ -1,12 +1,9 @@
 'use strict';
-/* Night Train Station (original art). */
+/* Night Train Station. */
 const stGd='#c8a24a',stDk='#1b1e2e',stCr='#ffe9b0',stWm='#ffd98a',stIn='#14142c';
-function stR(c,x,y,w,h,r,col){fillRoundRect(c,x,y,w,h,r,col);}
-function stL(c,x,y,x2,y2,w,col){strokeLine(c,x,y,x2,y2,w,col);}
+const stR=fillRoundRect,stL=strokeLine,stPoly=fillPoly;
 function stT(c,s,x,y,z,col,a,b){c.font=(b?'bold ':'')+z+'px '+(b>1?'Georgia':'Verdana');
 c.fillStyle=col;c.textAlign=a||'center';c.textBaseline='middle';c.fillText(s,x,y);}
-function stPoly(c,p,col){c.fillStyle=col;c.beginPath();c.moveTo(p[0],p[1]);
-for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath();c.fill();}
 function stBox(c,x,y,w,h,r,col,lw){c.strokeStyle=col;c.lineWidth=lw;roundRectPath(c,x,y,w,h,r);c.stroke();}
 function stWheel(c,x,y,r){fillCircle(c,x,y,r,stDk);c.strokeStyle=stGd;c.lineWidth=3;
 c.beginPath();c.arc(x,y,r-2,0,7);c.stroke();

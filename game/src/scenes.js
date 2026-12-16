@@ -1,20 +1,8 @@
-// Twin Lanterns — scenes (592x444). paint(ctx, variant, t): variant 0 =
-// original, 1 = changed twin; calls differ only at planted differences,
-// `t` animates both panels identically. Differences: centre/radius/label.
-
+// Scenes (592x444). paint(ctx, variant, t): 0 = original, 1 = twin;
+// panels differ only at planted differences; t animates both alike.
 'use strict';
 
-const PANEL_W = 592;
-const PANEL_H = 444;
-
-function stringPoint(x0, y0, x1, y1, sag, u) {
-  const mx = (x0 + x1) / 2;
-  const my = Math.max(y0, y1) + sag * 2;
-  return {
-    x: (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * mx + u * u * x1,
-    y: (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * my + u * u * y1,
-  };
-}
+const PANEL_W = 592, PANEL_H = 444;
 
 function lanternString(ctx, x0, y0, x1, y1, sag, lanterns, t) {
   ctx.strokeStyle = 'rgba(24,18,44,0.9)';
@@ -25,7 +13,7 @@ function lanternString(ctx, x0, y0, x1, y1, sag, lanterns, t) {
   ctx.stroke();
   lanterns.forEach((lantern, i) => {
     if (!lantern) return;
-    const p = stringPoint(x0, y0, x1, y1, sag, lantern.u);
+    const p = quadPoint(x0, y0, x1, y1, sag, lantern.u);
     const sway = Math.sin(t * 1.1 + i * 1.37 + x0 * 0.01) * 0.045;
     drawPaperLantern(ctx, p.x, p.y + 4, lantern.r, lantern.body, lantern.rib, sway);
   });
@@ -43,7 +31,7 @@ function starField(ctx, seed, count, box, t) {
   });
 }
 
-/* Scene 1 — Lantern Lane at Dusk */
+/* 1 · Lantern Lane */
 
 function paintLanternLane(ctx, variant, t) {
   const B = variant === 1;
@@ -335,7 +323,7 @@ const SCENE_LANTERN_LANE = {
   ],
 };
 
-/* Scene 2 — The Cozy Bakery */
+/* 2 · Cozy Bakery */
 
 function paintCozyBakery(ctx, variant, t) {
   const B = variant === 1;
@@ -759,7 +747,7 @@ const SCENE_COZY_BAKERY = {
   ],
 };
 
-/* Scene 3 — Koi Pond Garden */
+/* 3 · Koi Pond */
 
 function paintKoiPond(ctx, variant, t) {
   const B = variant === 1;
@@ -1162,5 +1150,4 @@ const SCENE_KOI_POND = {
   ],
 };
 
-/** All scenes, in play order. */
 const SCENES = [SCENE_LANTERN_LANE, SCENE_COZY_BAKERY, SCENE_KOI_POND];

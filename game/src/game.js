@@ -1,28 +1,22 @@
-// Lumi's Twin Lanterns: story journey, Blink Compare, Race vs Nox, album,
-// difficulties, combo, best times, magnifier, keyboard. Shots are deterministic.
-
+// Lumi's Twin Lanterns — game state, input, rendering, shot modes.
 'use strict';
 
-const STAGE_W = 1240;
-const STAGE_H = 520;
-const PANEL_LEFT = { x: 16, y: 40 };
-const PANEL_RIGHT = { x: 632, y: 40 };
-const FIND_POINTS = 100;
+const STAGE_W = 1240, STAGE_H = 520, FIND_POINTS = 100;
+const PANEL_LEFT = { x: 16, y: 40 }, PANEL_RIGHT = { x: 632, y: 40 };
 const PAR_SECONDS = [210, 210, 240, 210, 240, 240];
 const DIFFICULTIES = {
   casual: { label: 'Casual', hints: 5, penalty: 10, hintCost: 50, mult: 1,
-    subset: [0, 1, 3, 4, 6, 7, 9], blurb: '7 differences · 5 hints · gentle' },
+    subset: [0, 1, 3, 4, 6, 7, 9], blurb: '7 diffs · 5 hints · gentle' },
   classic: { label: 'Classic', hints: 3, penalty: 25, hintCost: 50, mult: 1,
-    subset: null, blurb: '10 differences · 3 hints' },
+    subset: null, blurb: '10 diffs · 3 hints' },
   expert: { label: 'Expert', hints: 1, penalty: 50, hintCost: 100, mult: 1.5,
-    subset: null, countdown: 180, blurb: '10 diffs · 1 hint · 3:00 · score ×1.5' },
+    subset: null, countdown: 180, blurb: '10 diffs · 1 hint · 3:00 · ×1.5' },
 };
 
 const canvas = document.getElementById('stage');
 const ctx = canvas.getContext('2d');
-const lensCanvas = document.createElement('canvas'); // magnifier offscreen
-lensCanvas.width = PANEL_W;
-lensCanvas.height = PANEL_H;
+const lensCanvas = document.createElement('canvas');
+lensCanvas.width = PANEL_W; lensCanvas.height = PANEL_H;
 
 const game = {
   mode: 'title', playMode: 'journey', blink: false, album: new Set(),
@@ -34,11 +28,15 @@ const game = {
   runStats: [], magnifier: false, sceneTime: 0, lastFrameAt: 0, shake: 0,
   mistakeMarks: [], hintRing: null, floaters: [], sparkles: [], confetti: [],
   hover: null, crosshair: { panel: 0, x: PANEL_W / 2, y: PANEL_H / 2, visible: false },
-  stars: [], shotMode: null, frozenTime: null,
+  stars: [], shotMode: null, frozenTime: null, daily: false, dailySet: null,
+  dailyDate: null, dailyDone: new Set(), badges: new Set(), a11y: {},
 };
 
 const els = {};
 document.querySelectorAll('[id]').forEach((el) => { els[el.id] = el; });
+const txt = (id, v) => { els[id].textContent = v; };
+const html = (id, v) => { els[id].innerHTML = v; };
+const show = (id) => els[id].classList.remove('hidden');
 
 function formatTime(seconds) {
   const whole = Math.floor(seconds);
@@ -47,6 +45,7 @@ function formatTime(seconds) {
 function currentScene() { return SCENES[game.sceneIndex]; }
 function diff() { return DIFFICULTIES[game.difficulty]; }
 function activeIndices(scene) {
+  if (game.dailySet && (!scene || scene === currentScene())) return game.dailySet;
   const all = (scene || currentScene()).differences.map((d, i) => i);
   return diff().subset ? diff().subset.filter((i) => i < all.length) : all;
 }
@@ -60,77 +59,173 @@ function timeText() {
     ? Math.max(0, diff().countdown - game.elapsed) : game.elapsed);
 }
 function bestKey(scene) { return scene.id + ':' + game.difficulty; }
-function setStatus(html) { els['status-line'].innerHTML = html; }
-
+function setStatus(s) { html('status-line', s); }
+const lsGet = (k) => localStorage.getItem('twin-lanterns-' + k);
+const lsSet = (k, v) => localStorage.setItem('twin-lanterns-' + k, v);
 function loadPrefs() {
   game.stars = SCENES.map(() => 0);
   try {
-    const stars = JSON.parse(window.localStorage.getItem('twin-lanterns-stars') || '[]');
-    if (Array.isArray(stars)) {
-      game.stars = SCENES.map((scene, i) => clamp(stars[i] | 0, 0, 3));
-    }
-    const best = JSON.parse(window.localStorage.getItem('twin-lanterns-best') || '{}');
+    const stored = (k) => { try { return JSON.parse(lsGet(k) || 'null'); }
+      catch (err) { return null; } };
+    const arr = (k) => { const v = stored(k);
+      return Array.isArray(v) ? v : []; };
+    const stars = arr('stars');
+    game.stars = SCENES.map((scene, i) => clamp(stars[i] | 0, 0, 3));
+    const best = stored('best') || {};
     game.best = {};
     if (best && typeof best === 'object') {
       for (const [k, v] of Object.entries(best)) {
         if (Number.isFinite(v) && v > 0 && v < 86400) game.best[k] = v;
       }
     }
-    const saved = window.localStorage.getItem('twin-lanterns-difficulty');
-    if (DIFFICULTIES[saved]) game.difficulty = saved;
-    const mode = window.localStorage.getItem('twin-lanterns-mode');
-    if (mode === 'race' || mode === 'journey') game.playMode = mode;
-  } catch (err) { /* storage unavailable: records live for this visit only */ }
-  game.album = albumLoad();
+    if (DIFFICULTIES[lsGet('difficulty')]) game.difficulty = lsGet('difficulty');
+    if (['race', 'journey'].includes(lsGet('mode'))) game.playMode = lsGet('mode');
+    game.badges = new Set(arr('badges').filter((id) =>
+      BADGES.some((b) => b[0] === id)));
+    game.dailyDone = new Set(arr('dailyDone').filter((d) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(d)));
+    const a11y = stored('a11y');
+    game.a11y = {};
+    if (a11y && typeof a11y === 'object') {
+      for (const k of ['shape', 'contrast', 'big']) {
+        if (a11y[k]) game.a11y[k] = true;
+      }
+    }
+  } catch (err) { /* storage unavailable */ }
+  game.album = albumLoad(); applyA11y();
 }
-
 function savePrefs() {
   if (game.shotMode) return;
   try {
-    window.localStorage.setItem('twin-lanterns-stars', JSON.stringify(game.stars));
-    window.localStorage.setItem('twin-lanterns-best', JSON.stringify(game.best));
-    window.localStorage.setItem('twin-lanterns-difficulty', game.difficulty);
-    window.localStorage.setItem('twin-lanterns-mode', game.playMode);
+    lsSet('stars', JSON.stringify(game.stars));
+    lsSet('best', JSON.stringify(game.best));
+    lsSet('difficulty', game.difficulty);
+    lsSet('mode', game.playMode);
+    for (const k of ['badges', 'dailyDone', 'a11y']) {
+      lsSet(k, JSON.stringify(k === 'a11y' ? game[k] : [...game[k]]));
+    }
     albumSave(game.album);
-  } catch (err) { /* see loadPrefs */ }
+  } catch (err) { /* storage unavailable */ }
 }
-
 function starsMarkup(count, total) {
-  let html = '';
-  for (let i = 0; i < total; i++) {
-    html += i < count ? '★' : '<span class="dim">★</span>';
+  return '★'.repeat(count) + (count < total
+    ? `<span class="dim">${'★'.repeat(total - count)}</span>` : '');
+}
+const albumTotal = () =>
+  SCENES.reduce((sum, scene) => sum + scene.differences.length, 0);
+const albumText = () => `${albumCount(game.album)}/${albumTotal()}`;
+
+/* Daily, badges, access */
+const BADGES = [
+  ['first', '1', 'First Find', 'find a difference'],
+  ['clear', '★', 'Scene Clear', 'clear any scene'],
+  ['nohint', '◇', 'Unaided', 'clear without a hint'],
+  ['perfect', '◎', 'Perfect Eye', 'clear, no mistakes'],
+  ['combo', '×5', 'Combo ×5', 'reach a ×5 combo'],
+  ['race', '»', 'Nox Beaten', 'win a race scene'],
+  ['album30', '30', 'Album 30', 'journal 30 differences'],
+  ['album60', '60', 'Album Complete', 'journal all 60'],
+  ['streak3', '3', 'Daily Devotee', '3-day daily streak'],
+  ['expert', 'E', 'Expert Clear', 'clear on Expert']];
+const A11Y = [['shape', '◆ Diamond markers'], ['contrast', 'High contrast'],
+  ['big', 'Larger text']];
+const pad2 = (n) => String(n).padStart(2, '0');
+const dayStr = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const todayStr = () => game.dailyDate || dayStr(new Date());
+function shiftDay(str, n) {
+  const d = new Date(str + 'T12:00'); d.setDate(d.getDate() + n);
+  return dayStr(d);
+}
+function dailyInfo(date) {
+  const day = date || todayStr();
+  const rng = makeRng(seedFromWord('daily-lantern-' + day));
+  const scene = Math.floor(rng() * SCENES.length);
+  const order = SCENES[scene].differences.map((d, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
   }
-  return html;
+  return { date: day, scene, set: order.slice(0, 7) };
 }
-
-function albumTotal() {
-  return SCENES.reduce((sum, scene) => sum + scene.differences.length, 0);
+function dailyStreak() {
+  let n = 0;
+  const off = game.dailyDone.has(todayStr()) ? 0 : -1;
+  while (game.dailyDone.has(shiftDay(todayStr(), off - n))) n++;
+  return n;
 }
-
+function startDaily() { const i = dailyInfo(); startRun(false, i.scene, i.set); }
+let toastTimer = 0; const toastQueue = [];
+function award(id) {
+  const badge = BADGES.find((b) => b[0] === id);
+  if (!badge || game.shotMode || game.badges.has(id)) return;
+  game.badges.add(id); savePrefs(); toastQueue.push(badge); showToast();
+}
+function showToast() {
+  if (toastTimer || !toastQueue.length) return;
+  const [, icon, name, desc] = toastQueue.shift();
+  txt('toast', `Badge unlocked ${icon} ${name} — ${desc}`);
+  els.toast.classList.add('show');
+  toastTimer = setTimeout(() => {
+    els.toast.classList.remove('show'); toastTimer = 0; showToast();
+  }, 3200);
+}
+function applyA11y() {
+  document.body.className =
+    [game.a11y.contrast && 'hc', game.a11y.big && 'big'].filter(Boolean).join(' ');
+}
+function renderExtras() {
+  const info = dailyInfo(), done = game.dailyDone.has(info.date);
+  html('btn-daily', `◆ Daily Lantern · ${SCENES[info.scene].name}` +
+    `<small>${done ? 'Lit today ✓' : '7 changes today'} · streak ${dailyStreak()}</small>`);
+  html('daily-dots', [-6, -5, -4, -3, -2, -1, 0].map((n) => {
+    const day = shiftDay(info.date, n);
+    return `<span class="ddot${game.dailyDone.has(day) ? ' on' : ''}" title="${day}"></span>`;
+  }).join(''));
+  html('badges',
+    `<span class="extras-label">Badges ${game.badges.size}/${BADGES.length}</span>` +
+    BADGES.map(([id, icon, name, desc]) => {
+      const on = game.badges.has(id);
+      const label = `${name} — ${desc}${on ? '' : ' (locked)'}`;
+      return `<span class="badge${on ? ' on' : ''}" role="img" title="${label}"` +
+        ` aria-label="${label}"><i>${icon}</i></span>`;
+    }).join(''));
+  html('a11y', '<span class="extras-label">Access</span>');
+  for (const [key, label] of A11Y) {
+    const button = document.createElement('button');
+    button.className = 'a11y-btn' + (game.a11y[key] ? ' selected' : '');
+    button.textContent = label;
+    button.setAttribute('aria-pressed', String(!!game.a11y[key]));
+    button.addEventListener('click', () => {
+      game.a11y[key] = !game.a11y[key];
+      applyA11y(); savePrefs(); renderExtras();
+    });
+    els.a11y.appendChild(button);
+  }
+}
 function updateRaceBar() {
   const total = activeIndices().length;
-  const show = game.playMode === 'race' && game.mode !== 'title';
-  els['race-bar-wrap'].classList.toggle('hidden', !show);
+  const visible = game.playMode === 'race' && game.mode !== 'title';
+  els['race-bar-wrap'].classList.toggle('hidden', !visible);
   els['rival-fill'].style.width =
     (total ? 100 * game.rivalFound / total : 0) + '%';
-  els['rival-count'].textContent =
-    RIVAL_NAME + ' ' + game.rivalFound + '/' + total;
+  txt('rival-count', `${RIVAL_NAME} ${game.rivalFound}/${total}`);
 }
-
 function buildPills(id, items, current, cls, onPick) {
-  els[id].innerHTML = '';
+  html(id, '');
   for (const [key, label, blurb] of items) {
     const button = document.createElement('button');
-    button.type = 'button';
     button.className = cls + (key === current ? ' selected' : '');
     button.setAttribute('aria-pressed', String(key === current));
-    button.innerHTML = label + '<small>' + blurb + '</small>';
+    button.innerHTML = `${label}<small>${blurb}</small>`;
     button.addEventListener('click', () => {
       audioEnsure(); playClickSound(); onPick(key);
     });
     els[id].appendChild(button);
   }
 }
+const playAllLabel = () => game.playMode === 'race'
+  ? `Race ${RIVAL_NAME} through ${SCENES.length} scenes`
+  : `Begin ${GUIDE_NAME}'s journey`;
 function buildModeSelect() {
   buildPills('mode-select', [
     ['journey', 'Journey', 'story with ' + GUIDE_NAME],
@@ -138,83 +233,58 @@ function buildModeSelect() {
   ], game.playMode, 'mode-btn', (key) => {
     game.playMode = key;
     savePrefs(); buildModeSelect(); updateHud();
-    els['btn-play-all'].textContent = key === 'race'
-      ? 'Race ' + RIVAL_NAME + ' through ' + SCENES.length + ' scenes'
-      : 'Begin ' + GUIDE_NAME + "'s journey";
+    txt('btn-play-all', playAllLabel());
   });
 }
-
-function openAlbum() {
-  renderAlbum(game.album, SCENES);
-  els['overlay-album'].classList.remove('hidden');
-}
+function openAlbum() { renderAlbum(game.album, SCENES); show('overlay-album'); }
 function closeAlbum() { els['overlay-album'].classList.add('hidden'); }
-
 function toggleBlink() {
   if (game.mode !== 'playing' && game.mode !== 'paused') return;
   game.blink = !game.blink;
   setStatus(game.blink
-    ? '<strong>Blink Compare on.</strong> The original ghosts over its twin — changes pop.'
-    : 'Blink Compare off. The twins sit side by side again.');
+    ? '<strong>Blink Compare on.</strong> The original ghosts over its twin.'
+    : 'Blink Compare off.');
   updateHud();
 }
-
 function loseRace() {
-  game.mode = 'lose';
-  game.blink = false;
-  els['lose-text'].textContent = RIVAL_NAME + ' found all ' +
-    activeIndices().length + ' first. You ringed ' + game.found.size +
-    '. ' + GUIDE_NAME + ' says: blink, breathe, and race again.';
-  hideOverlays();
-  els['overlay-lose'].classList.remove('hidden');
-  setStatus('<strong>' + RIVAL_NAME + ' wins this scene.</strong> Retry to take it back.');
+  game.mode = 'lose'; game.blink = false;
+  txt('lose-text', `${RIVAL_NAME} found all ${activeIndices().length} first; ` +
+    `you ringed ${game.found.size}. Blink, breathe, race again.`);
+  hideOverlays(); show('overlay-lose');
+  setStatus(`<strong>${RIVAL_NAME} wins.</strong> Retry to take it back.`);
   updateHud();
 }
-
-/* Scene flow, difficulty select, scene cards */
 
 function startScene(index) {
-  game.sceneIndex = index;
-  game.found = new Set();
-  game.foundAt = new Map();
-  game.elapsed = 0;
-  game.mistakes = 0;
-  game.hintsLeft = diff().hints;
-  game.streak = 0;
-  game.lastCombo = 1;
-  game.shake = 0;
-  game.mistakeMarks = [];
-  game.hintRing = null;
-  game.floaters = [];
-  game.sparkles = [];
-  game.confetti = [];
-  game.hover = null;
-  game.magnifier = false;
-  game.blink = false;
-  game.rivalFound = 0;
-  game.rivalTimer = 0;
-  game.rivalNext = raceInterval(game.difficulty, index);
+  Object.assign(game, { sceneIndex: index, found: new Set(),
+    foundAt: new Map(), elapsed: 0, mistakes: 0, hintsLeft: diff().hints,
+    streak: 0, lastCombo: 1, shake: 0, mistakeMarks: [], hintRing: null,
+    floaters: [], sparkles: [], confetti: [], hover: null, magnifier: false,
+    blink: false, rivalFound: 0, rivalTimer: 0,
+    rivalNext: raceInterval(game.difficulty, index),
+    scoreAtSceneStart: game.score });
   game.crosshair.visible = false;
-  game.scoreAtSceneStart = game.score;
   game.snap = { score: game.score, totalElapsed: game.totalElapsed,
     totalFinds: game.totalFinds, totalMistakes: game.totalMistakes,
     hintsUsed: game.hintsUsed, bestCombo: game.bestCombo,
     raceWins: game.raceWins };
   game.mode = 'playing';
-  hideOverlays();
-  buildProgressDots();
-  updateHud();
-  setStatus('<strong>' + GUIDE_NAME + ':</strong> ' + storyLine(index, 'intro') +
-    (game.playMode === 'race'
-      ? ' <strong>' + RIVAL_NAME + ' is hunting too.</strong>' : ''));
+  hideOverlays(); buildProgressDots(); updateHud();
+  setStatus(`<strong>${GUIDE_NAME}:</strong> ${storyLine(index, 'intro')}` +
+    (game.daily ? ' <strong>Daily Lantern — 7 changes.</strong>'
+      : game.playMode === 'race'
+        ? ` <strong>${RIVAL_NAME} is hunting too.</strong>` : ''));
   canvas.focus({ preventScroll: true });
 }
 
-function startRun(playAll, fromScene) {
-  if (game.shotMode) { game.shotMode = null; game.frozenTime = null; loadPrefs(); }
+function startRun(playAll, fromScene, dailySet) {
+  if (game.shotMode) {
+    game.shotMode = null; game.frozenTime = null; game.dailyDate = null;
+    loadPrefs();
+  }
   Object.assign(game, { playAll, score: 0, totalElapsed: 0, totalMistakes: 0,
     totalFinds: 0, hintsUsed: 0, bestCombo: 1, raceWins: 0, blink: false,
-    runStats: [] });
+    runStats: [], daily: !!dailySet, dailySet: dailySet || null });
   startScene(fromScene || 0);
 }
 
@@ -222,51 +292,41 @@ function showTitle() {
   Object.assign(game, { mode: 'title', sceneIndex: 0, found: new Set(),
     foundAt: new Map(), hintRing: null, mistakeMarks: [], score: 0,
     elapsed: 0, mistakes: 0, streak: 0, hintsLeft: diff().hints,
-    magnifier: false, blink: false, rivalFound: 0, hover: null });
-  els['title-subtitle'].textContent =
-    'Help ' + GUIDE_NAME + ' relight six twin lanterns, one changed picture at a time';
-  els['story-text'].textContent = GUIDE_NAME +
-    ': “Every lantern has a twin, and every twin is hiding changes. Walk with me.”';
-  els['btn-play-all'].textContent = game.playMode === 'race'
-    ? 'Race ' + RIVAL_NAME + ' through ' + SCENES.length + ' scenes'
-    : 'Begin ' + GUIDE_NAME + "'s journey";
-  els['btn-album'].textContent = 'Difference Album · ' +
-    albumCount(game.album) + '/' + albumTotal();
-  buildDifficultySelect();
-  buildModeSelect();
-  buildLevelSelect();
+    magnifier: false, blink: false, rivalFound: 0, hover: null,
+    daily: false, dailySet: null });
+  txt('title-subtitle',
+    `Help ${GUIDE_NAME} relight six twin lanterns, one picture at a time`);
+  txt('story-text',
+    `${GUIDE_NAME}: “Every twin lantern is hiding changes. Walk with me.”`);
+  txt('btn-play-all', playAllLabel());
+  txt('btn-album', `Difference Album · ${albumText()}`);
+  buildDifficultySelect(); buildModeSelect(); renderExtras(); buildLevelSelect();
   const chapter = game.stars.findIndex((s) => s < 3);
   renderJourney(game.stars, chapter < 0 ? SCENES.length - 1 : chapter);
-  hideOverlays();
-  els['overlay-title'].classList.remove('hidden');
-  buildProgressDots();
-  updateHud();
-  setStatus('<strong>' + GUIDE_NAME + ':</strong> Blink with B, race ' +
-    RIVAL_NAME + ', and journal every difference you find.');
+  hideOverlays(); show('overlay-title');
+  buildProgressDots(); updateHud();
+  setStatus(`<strong>${GUIDE_NAME}:</strong> Blink with B, race ${RIVAL_NAME}, ` +
+    'journal every find.');
 }
 
 function hideOverlays() {
-  for (const id of ['overlay-title', 'overlay-pause', 'overlay-level',
-    'overlay-win', 'overlay-album', 'overlay-lose']) {
-    els[id].classList.add('hidden');
-  }
+  document.querySelectorAll('.overlay')
+    .forEach((el) => el.classList.add('hidden'));
 }
 
 function buildDifficultySelect() {
   buildPills('difficulty-select',
     Object.entries(DIFFICULTIES).map(([k, r]) => [k, r.label, r.blurb]),
     game.difficulty, 'diff-btn', (key) => {
-      game.difficulty = key;
-      game.hintsLeft = diff().hints;
+      game.difficulty = key; game.hintsLeft = diff().hints;
       savePrefs(); buildDifficultySelect(); buildLevelSelect(); updateHud();
     });
 }
-
 function buildLevelSelect() {
-  els['level-select'].innerHTML = '';
+  html('level-select', '');
   SCENES.forEach((scene, i) => {
     const button = document.createElement('button');
-    button.type = 'button'; button.className = 'level-card';
+    button.className = 'level-card';
     const preview = document.createElement('canvas');
     preview.width = 148; preview.height = 111;
     const pctx = preview.getContext('2d');
@@ -275,13 +335,11 @@ function buildLevelSelect() {
     const best = game.best[bestKey(scene)];
     const info = document.createElement('span');
     info.innerHTML =
-      '<span class="level-num">Chapter ' + (i + 1) + ' · ' +
-      activeIndices(scene).length + ' diffs</span>' +
-      '<span class="level-name">' + scene.name + '</span>' +
-      '<span class="level-tag">' + scene.tagline + '</span>' +
-      '<span class="level-stars">' + starsMarkup(game.stars[i] || 0, 3) + '</span>' +
-      '<span class="level-meta">Best ' + (best != null ? formatTime(best) : '—') +
-      ' · ' + diff().label + '</span>';
+      `<span class="level-num">Chapter ${i + 1} · ${activeIndices(scene).length} diffs</span>` +
+      `<span class="level-name">${scene.name}</span>` +
+      `<span class="level-tag">${scene.tagline}</span>` +
+      `<span class="level-stars">${starsMarkup(game.stars[i] || 0, 3)}</span>` +
+      `<span class="level-meta">Best ${best != null ? formatTime(best) : '—'} · ${diff().label}</span>`;
     button.append(preview, info);
     button.addEventListener('click', () => {
       audioEnsure(); audioStartAmbient(); playClickSound(); startRun(false, i);
@@ -289,48 +347,42 @@ function buildLevelSelect() {
     els['level-select'].appendChild(button);
   });
 }
-
-function buildProgressDots() {
-  els['progress-dots'].innerHTML = '';
-  for (const i of activeIndices()) {
-    const dot = document.createElement('span');
-    dot.className = 'dot' + (game.found.has(i) ? ' found' : '');
-    els['progress-dots'].appendChild(dot);
-  }
-}
-
-function updateHud() {
-  const scene = currentScene();
-  els['hud-scene-label'].textContent = 'Scene ' + (game.sceneIndex + 1) +
-    ' · ' + diff().label + (game.playMode === 'race' ? ' · Race' : '');
-  els['hud-scene-name'].textContent = scene.name;
-  els['hud-found'].textContent = game.found.size + ' of ' +
-    activeIndices().length + ' found · ' + remainingCount() + ' remain';
-  els['hud-score'].textContent = String(game.score);
-  els['hud-time-label'].textContent = diff().countdown ? 'Bonus time' : 'Time';
-  els['hud-time'].textContent = timeText();
+function updateTimeHud() {
+  txt('hud-time', timeText());
   els['hud-time'].classList.toggle('warn',
     !!diff().countdown && diff().countdown - game.elapsed <= 30);
+}
+function buildProgressDots() {
+  html('progress-dots', activeIndices().map((i) =>
+    `<span class="dot${game.found.has(i) ? ' found' : ''}"></span>`).join(''));
+}
+function updateHud() {
+  txt('hud-scene-label', `Scene ${game.sceneIndex + 1} · ${diff().label}` +
+    (game.daily ? ' · Daily' : game.playMode === 'race' ? ' · Race' : ''));
+  txt('hud-scene-name', currentScene().name);
+  txt('hud-found', `${game.found.size} of ${activeIndices().length} found` +
+    ` · ${remainingCount()} remain`);
+  txt('hud-score', game.score);
+  txt('hud-time-label', diff().countdown ? 'Bonus time' : 'Time');
+  updateTimeHud();
   const combo = comboMult();
-  els['hud-combo'].textContent = '×' + combo;
+  txt('hud-combo', '×' + combo);
   if (combo > game.lastCombo && !game.shotMode) {
     const chip = els['hud-combo-chip'];
-    chip.classList.remove('pulse');
-    void chip.offsetWidth;
+    chip.classList.remove('pulse'); void chip.offsetWidth;
     chip.classList.add('pulse');
   }
   game.lastCombo = combo;
-  els['hud-accuracy'].textContent =
-    accuracyPct(game.found.size, game.mistakes) + '%';
-  els['hud-hints'].textContent =
-    '●'.repeat(game.hintsLeft) + '○'.repeat(Math.max(0, diff().hints - game.hintsLeft));
+  txt('hud-accuracy', accuracyPct(game.found.size, game.mistakes) + '%');
+  txt('hud-hints',
+    '●'.repeat(game.hintsLeft) + '○'.repeat(Math.max(0, diff().hints - game.hintsLeft)));
   els['btn-hint'].disabled = game.mode !== 'playing' || game.hintsLeft <= 0;
   for (const [id, on] of [['btn-blink', game.blink], ['btn-zoom', game.magnifier]]) {
     els[id].classList.toggle('primary', on);
     els[id].setAttribute('aria-pressed', String(on));
   }
   els['btn-blink'].disabled = game.mode !== 'playing' && game.mode !== 'paused';
-  els['btn-pause'].textContent = game.mode === 'paused' ? 'Resume' : 'Pause';
+  txt('btn-pause', game.mode === 'paused' ? 'Resume' : 'Pause');
   updateRaceBar();
 }
 
@@ -338,68 +390,58 @@ function markAt(panel, x, y) {
   if (game.mode !== 'playing') return;
   const diffs = currentScene().differences;
   const active = activeIndices();
-  let best = -1;
-  let bestDist = Infinity;
+  let best = -1, bestDist = Infinity;
   for (const i of active) {
     if (game.found.has(i)) continue;
     const dist = Math.hypot(diffs[i].x - x, diffs[i].y - y);
     if (dist <= Math.max(diffs[i].r, 32) && dist < bestDist) {
-      best = i;
-      bestDist = dist;
+      best = i; bestDist = dist;
     }
   }
 
   if (best >= 0) {
-    game.found.add(best);
-    game.foundAt.set(best, game.sceneTime);
-    const combo = comboMult(); // streak before this find
-    game.streak += 1;
-    game.totalFinds += 1;
+    game.found.add(best); game.foundAt.set(best, game.sceneTime);
+    const combo = comboMult();
+    game.streak += 1; game.totalFinds += 1;
     const journaled = !game.shotMode &&
       albumRecord(game.album, currentScene().id, best);
     if (journaled) savePrefs();
-    game.bestCombo = Math.max(game.bestCombo, combo);
+    award('first');
+    if (comboMult() >= 5) award('combo');
+    if (albumCount(game.album) >= 30) award('album30');
+    if (albumCount(game.album) >= 60) award('album60');
+    game.bestCombo = Math.max(game.bestCombo, comboMult());
     const points = Math.round(FIND_POINTS * combo * diff().mult);
-    game.score += points;
-    playFindSound(game.streak);
+    game.score += points; playFindSound(game.streak);
     spawnSparkles(panel, diffs[best].x, diffs[best].y);
-    game.floaters.push({
-      panel, x: diffs[best].x, y: diffs[best].y - diffs[best].r - 6,
-      text: '+' + points, at: game.sceneTime, colour: '#ffd166',
-    });
+    game.floaters.push({ panel, x: diffs[best].x,
+      y: diffs[best].y - diffs[best].r - 6, text: '+' + points,
+      at: game.sceneTime, colour: '#ffd166' });
     buildProgressDots();
-    if (remainingCount() === 0) {
-      completeScene();
-    } else {
-      setStatus('<strong>Found!</strong> ' + diffs[best].label +
-        (combo > 1 ? ' <strong>Combo ×' + combo + '!</strong>' : '') +
-        (journaled ? ' Album ' + albumCount(game.album) + '/' + albumTotal() + '.' : '') +
-        ' <strong>' + remainingCount() + ' remain.</strong>');
-    }
+    if (remainingCount() === 0) completeScene();
+    else setStatus(`<strong>Found!</strong> ${diffs[best].label}` +
+      (combo > 1 ? ` <strong>Combo ×${combo}!</strong>` : '') +
+      (journaled ? ` Album ${albumText()}.` : '') +
+      ` <strong>${remainingCount()} remain.</strong>`);
   } else {
     const near = (d) => Math.hypot(d.x - x, d.y - y) <= Math.max(d.r, 32);
     if (diffs.some((d, i) => game.found.has(i) && near(d))) {
-      setStatus('That one is already ringed — <strong>' + remainingCount() + ' remain.</strong>');
+      setStatus(`That one is already ringed — <strong>${remainingCount()} remain.</strong>`);
       return;
     }
     if (diffs.some((d, i) => !active.includes(i) && near(d))) {
-      setStatus('Sharp eye — but that change is not counted on ' +
-        diff().label + '. <strong>' + remainingCount() + ' remain.</strong>');
+      setStatus(`Sharp eye — not counted on ${diff().label}. ` +
+        `<strong>${remainingCount()} remain.</strong>`);
       return;
     }
-    game.mistakes += 1;
-    game.totalMistakes += 1;
-    game.streak = 0;
+    game.mistakes += 1; game.totalMistakes += 1; game.streak = 0;
     game.score = Math.max(0, game.score - diff().penalty);
     game.shake = 1;
     game.mistakeMarks.push({ panel, x, y, at: game.sceneTime });
-    game.floaters.push({
-      panel, x, y: y - 18, text: '−' + diff().penalty,
-      at: game.sceneTime, colour: '#ff9d9d',
-    });
+    game.floaters.push({ panel, x, y: y - 18, text: '−' + diff().penalty,
+      at: game.sceneTime, colour: '#ff9d9d' });
     playMistakeSound();
-    setStatus('Not there — the twins agree at that spot. <strong>−' +
-      diff().penalty + ' points.</strong>');
+    setStatus(`Not there — the twins agree there. <strong>−${diff().penalty} points.</strong>`);
   }
   updateHud();
 }
@@ -410,13 +452,11 @@ function useHint() {
   if (unfound.length === 0) return;
   const rng = makeRng((Date.now() % 100000) + game.found.size * 131);
   const pick = unfound[Math.floor(rng() * unfound.length)];
-  game.hintsLeft -= 1;
-  game.hintsUsed += 1;
+  game.hintsLeft -= 1; game.hintsUsed += 1;
   game.score = Math.max(0, game.score - diff().hintCost);
   game.hintRing = { index: pick, until: game.sceneTime + 2.4 };
   playHintSound();
-  setStatus('A lantern glows near a hiding place… <strong>−' +
-    diff().hintCost + ' points.</strong>');
+  setStatus(`A lantern glows near a hiding place… <strong>−${diff().hintCost} points.</strong>`);
   updateHud();
 }
 
@@ -424,34 +464,29 @@ function showWin() {
   game.mode = 'win';
   const totalStars = SCENES.reduce((sum, scene, i) =>
     sum + ((game.runStats[i] || {}).stars ?? game.stars[i] ?? 0), 0);
-  els['win-subtitle'].textContent = 'You found every difference in all ' +
-    SCENES.length + ' scenes on ' + diff().label +
+  txt('win-subtitle',
+    `You found every difference in all ${SCENES.length} scenes on ${diff().label}` +
     (game.playMode === 'race'
-      ? ' and outran ' + RIVAL_NAME + ' in ' + game.raceWins + '/' +
-        SCENES.length + ' scenes.' : '.');
-  els['win-story'].textContent = GUIDE_NAME +
-    ': “The last twin lantern is lit. Album ' + albumCount(game.album) +
-    '/' + albumTotal() + ' — every change now has a name.”';
-  els['win-stars'].innerHTML = starsMarkup(totalStars, 3 * SCENES.length) +
-    ' <span class="of">' + totalStars + '/' + 3 * SCENES.length + '</span>';
-  els['win-breakdown'].innerHTML = SCENES.map((scene, i) => {
+      ? ` and outran ${RIVAL_NAME} in ${game.raceWins}/${SCENES.length} scenes.` : '.'));
+  txt('win-story', `${GUIDE_NAME}: “The last twin lantern is lit. ` +
+    `Album ${albumText()} — every change has a name.”`);
+  html('win-stars', starsMarkup(totalStars, 3 * SCENES.length) +
+    ` <span class="of">${totalStars}/${3 * SCENES.length}</span>`);
+  html('win-breakdown', SCENES.map((scene, i) => {
     const row = game.runStats[i] ||
       { stars: game.stars[i] || 0, time: 0, accuracy: 100 };
-    return '<div class="win-row"><span>' + (i + 1) + '. ' + scene.name +
-      '</span><span class="wr-stars">' + starsMarkup(row.stars, 3) +
-      '</span><span>' + formatTime(row.time) + '</span><span>' +
-      row.accuracy + '% accurate</span></div>';
-  }).join('');
+    return `<div class="win-row"><span>${i + 1}. ${scene.name}</span>` +
+      `<span class="wr-stars">${starsMarkup(row.stars, 3)}</span>` +
+      `<span>${formatTime(row.time)}</span><span>${row.accuracy}% accurate</span></div>`;
+  }).join(''));
   for (const [id, value] of [
     ['win-stat-score', game.score], ['win-stat-time', formatTime(game.totalElapsed)],
     ['win-stat-accuracy', accuracyPct(game.totalFinds, game.totalMistakes) + '%'],
     ['win-stat-combo', '×' + game.bestCombo],
     ['win-stat-difficulty', diff().label], ['win-stat-hints', game.hintsUsed],
-  ]) els[id].textContent = String(value);
-  hideOverlays();
-  els['overlay-win'].classList.remove('hidden');
-  setStatus('<strong>' + GUIDE_NAME + ':</strong> Journey complete — album ' +
-    albumCount(game.album) + '/' + albumTotal() + '.');
+  ]) txt(id, value);
+  hideOverlays(); show('overlay-win');
+  setStatus(`<strong>${GUIDE_NAME}:</strong> Journey complete — album ${albumText()}.`);
 }
 
 function completeScene() {
@@ -470,61 +505,55 @@ function completeScene() {
   const previousBest = game.best[key];
   const newBest = previousBest == null || game.elapsed < previousBest;
   if (newBest) game.best[key] = Math.round(game.elapsed);
-  savePrefs();
-  game.runStats[game.sceneIndex] = {
-    stars,
-    time: game.elapsed,
-    accuracy: accuracyPct(game.found.size, game.mistakes),
-  };
+  if (game.daily) game.dailyDone.add(todayStr());
+  savePrefs(); award('clear');
+  if (game.hintsLeft >= diff().hints) award('nohint');
+  if (!game.mistakes) award('perfect');
+  if (game.playMode === 'race') award('race');
+  if (game.difficulty === 'expert') award('expert');
+  if (game.daily && dailyStreak() >= 3) award('streak3');
+  game.runStats[game.sceneIndex] = { stars, time: game.elapsed,
+    accuracy: accuracyPct(game.found.size, game.mistakes) };
   spawnConfetti(150);
   const isLast = game.sceneIndex === SCENES.length - 1;
-
   if (isLast && game.playAll) {
-    playWinSound();
-    spawnConfetti(220);
-    showWin();
+    playWinSound(); spawnConfetti(220); showWin();
   } else {
-    game.mode = 'levelDone';
-    playLevelCompleteSound();
-    els['level-done-title'].textContent = currentScene().name + ' — lantern lit!';
-    els['level-story'].textContent = GUIDE_NAME + ': “' +
-      storyLine(game.sceneIndex, 'outro') + '”' +
+    game.mode = 'levelDone'; playLevelCompleteSound();
+    txt('level-done-title', game.daily
+      ? `Daily Lantern lit! Streak ${dailyStreak()}`
+      : `${currentScene().name} — lantern lit!`);
+    txt('level-story', `${GUIDE_NAME}: “${storyLine(game.sceneIndex, 'outro')}”` +
       (game.playMode === 'race'
-        ? ' You beat ' + RIVAL_NAME + ' ' + activeIndices().length +
-          '–' + game.rivalFound + '.' : '');
-    els['level-stars'].innerHTML = starsMarkup(stars, 3);
+        ? ` You beat ${RIVAL_NAME} ${activeIndices().length}–${game.rivalFound}.` : ''));
+    html('level-stars', starsMarkup(stars, 3));
     for (const [id, value] of [
       ['level-stat-time', formatTime(game.elapsed)],
       ['level-stat-accuracy', accuracyPct(game.found.size, game.mistakes) + '%'],
       ['level-stat-mistakes', game.mistakes], ['level-stat-bonus', '+' + bonus],
       ['level-stat-score', game.score],
       ['level-stat-best', formatTime(game.best[key]) + (newBest ? ' · New best!' : '')],
-    ]) els[id].textContent = String(value);
-    els['btn-next-level'].textContent = isLast
-      ? 'Walk it again' : 'Follow ' + GUIDE_NAME + ' →';
-    hideOverlays();
-    els['overlay-level'].classList.remove('hidden');
-    setStatus('<strong>Lantern lit!</strong> ' + storyLine(game.sceneIndex, 'outro'));
+    ]) txt(id, value);
+    txt('btn-next-level', game.daily ? 'Back to title'
+      : isLast ? 'Walk it again' : `Follow ${GUIDE_NAME} →`);
+    hideOverlays(); show('overlay-level');
+    setStatus(`<strong>Lantern lit!</strong> ${storyLine(game.sceneIndex, 'outro')}`);
   }
   updateHud();
 }
 
 function togglePause(force) {
-  if (game.mode === 'playing' || force === true) {
-    if (game.mode !== 'playing') return;
-    game.mode = 'paused';
-    hideOverlays();
-    els['overlay-pause'].classList.remove('hidden');
-  } else if (game.mode === 'paused') {
-    game.mode = 'playing';
-    hideOverlays();
+  if (game.mode === 'playing') {
+    game.mode = 'paused'; hideOverlays(); show('overlay-pause');
+  } else if (game.mode === 'paused' && !force) {
+    game.mode = 'playing'; hideOverlays();
     canvas.focus({ preventScroll: true });
-  }
+  } else return;
   updateHud();
 }
 
 function spawnSparkles(panel, x, y) {
-  const rng = makeRng(seedFromWord('sparkle' + game.found.size + 'x' + Math.round(x)));
+  const rng = makeRng(seedFromWord(`sparkle${game.found.size}x${Math.round(x)}`));
   for (let i = 0; i < 16; i++) {
     const angle = rng() * Math.PI * 2, speed = randRange(rng, 26, 96);
     game.sparkles.push({ panel, x, y, vx: Math.cos(angle) * speed,
@@ -541,7 +570,6 @@ function spawnConfetti(count, seedWord) {
     vr: randRange(rng, -5, 5), w: randRange(rng, 6, 11),
     colour: colours[i % colours.length], born: game.sceneTime });
 }
-
 function panelOrigin(panel) { return panel === 0 ? PANEL_LEFT : PANEL_RIGHT; }
 function render() {
   const t = game.frozenTime !== null ? game.frozenTime : game.sceneTime;
@@ -565,46 +593,42 @@ function render() {
   drawGuide(ctx, STAGE_W / 2, 292, 46, game.mode === 'win' ? 'happy' : 'calm');
   drawEffects(t); drawConfetti(t);
   if (game.mode === 'paused') {
-    ctx.fillStyle = 'rgba(12,10,36,0.45)';
+    ctx.fillStyle = '#0c0a2473';
     ctx.fillRect(0, 0, STAGE_W, STAGE_H);
   }
 }
-
 function drawPanelLabel(origin, text) {
-  ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '700 13px system-ui,sans-serif';
   const w = ctx.measureText(text).width + 30, x = origin.x + PANEL_W / 2 - w / 2;
-  fillRoundRect(ctx, x, 6, w, 26, 13, 'rgba(255,214,150,0.14)');
-  ctx.strokeStyle = 'rgba(255,214,150,0.45)'; ctx.lineWidth = 1.4;
+  fillRoundRect(ctx, x, 6, w, 26, 13, '#ffd69624');
+  ctx.strokeStyle = '#ffd69673'; ctx.lineWidth = 1.4;
   roundRectPath(ctx, x, 6, w, 26, 13); ctx.stroke();
   ctx.fillStyle = '#ffe2ae'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(text, origin.x + PANEL_W / 2, 20);
 }
-
 function drawPanel(panel, shakeX, t) {
   const origin = panelOrigin(panel), x = origin.x + shakeX, y = origin.y;
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10;
+  ctx.shadowColor = '#0009'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10;
   fillRoundRect(ctx, x - 7, y - 7, PANEL_W + 14, PANEL_H + 14, 16, '#4a3626');
   ctx.restore();
-  const frameGrad = ctx.createLinearGradient(x, y - 7, x, y + PANEL_H + 7);
-  frameGrad.addColorStop(0, '#8a5f36'); frameGrad.addColorStop(0.5, '#6e4525');
-  frameGrad.addColorStop(1, '#54341c');
+  const frameGrad = vGrad(ctx, y - 7, y + PANEL_H + 7,
+    [[0, '#8a5f36'], [0.5, '#6e4525'], [1, '#54341c']]);
   fillRoundRect(ctx, x - 7, y - 7, PANEL_W + 14, PANEL_H + 14, 16, frameGrad);
-  ctx.strokeStyle = 'rgba(255,214,150,0.5)'; ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#ffd69680'; ctx.lineWidth = 1.6;
   roundRectPath(ctx, x - 7, y - 7, PANEL_W + 14, PANEL_H + 14, 16); ctx.stroke();
   ctx.save(); roundRectPath(ctx, x, y, PANEL_W, PANEL_H, 10); ctx.clip();
   ctx.translate(x, y); currentScene().paint(ctx, panel, t);
-
   if (panel === 1 && game.blink) {
     ctx.save();
-    ctx.globalAlpha = 0.18 + 0.62 * (0.5 + 0.5 * Math.sin(t * 4.2));
+    ctx.globalAlpha = blinkAlpha(t);
     currentScene().paint(ctx, 0, t); ctx.restore();
     ctx.save();
-    fillRoundRect(ctx, 221, 12, 150, 30, 15, 'rgba(20,16,52,0.82)');
+    fillRoundRect(ctx, 221, 12, 150, 30, 15, '#141034d1');
     ctx.strokeStyle = '#7fe8dc'; ctx.lineWidth = 1.6;
     roundRectPath(ctx, 221, 12, 150, 30, 15); ctx.stroke();
     ctx.fillStyle = '#b8fff4';
-    ctx.font = '800 14px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '800 14px system-ui,sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('◐ BLINK COMPARE', 296, 28); ctx.restore();
   }
@@ -617,7 +641,9 @@ function drawPanel(panel, shakeX, t) {
     ctx.strokeStyle = '#7fe8dc'; ctx.lineWidth = 4;
     ctx.shadowColor = '#3fb8a6'; ctx.shadowBlur = 16;
     ctx.beginPath(); ctx.arc(diff.x, diff.y, diff.r + 12 + pulse * 7, 0, Math.PI * 2);
-    ctx.stroke(); ctx.restore();
+    ctx.stroke();
+    if (game.a11y.shape) diamond(diff.x, diff.y, diff.r + 22 + pulse * 7, '#ffffff', 3.4);
+    ctx.restore();
   }
   for (const index of game.found)
     drawFoundMarker(currentScene().differences[index], t);
@@ -628,7 +654,7 @@ function drawPanel(panel, shakeX, t) {
     if (age > 0.75) continue;
     ctx.save(); ctx.globalAlpha = 1 - age / 0.75;
     ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.shadowColor = 'rgba(255,80,80,0.8)'; ctx.shadowBlur = 10;
+    ctx.shadowColor = '#ff5050cc'; ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.moveTo(mark.x - 13, mark.y - 13); ctx.lineTo(mark.x + 13, mark.y + 13);
     ctx.moveTo(mark.x + 13, mark.y - 13); ctx.lineTo(mark.x - 13, mark.y + 13);
@@ -647,9 +673,9 @@ function drawPanel(panel, shakeX, t) {
     const age = game.sceneTime - floater.at;
     if (age > 1.15) continue;
     ctx.save(); ctx.globalAlpha = 1 - Math.max(0, age - 0.55) / 0.6;
-    ctx.font = '800 21px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '800 21px system-ui,sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(30,20,50,0.75)';
+    ctx.lineWidth = 4; ctx.strokeStyle = '#1e1432bf';
     const fy = floater.y - age * 34;
     ctx.strokeText(floater.text, floater.x, fy);
     ctx.fillStyle = floater.colour; ctx.fillText(floater.text, floater.x, fy);
@@ -659,12 +685,12 @@ function drawPanel(panel, shakeX, t) {
   if (game.magnifier && game.mode === 'playing' &&
       game.hover && game.hover.panel === panel) drawLens(panel, t);
   if (game.mode === 'playing' && game.hover && game.hover.panel === panel)
-    drawReticle(game.hover.x, game.hover.y, 17, 'rgba(255,243,208,0.85)', 2);
+    drawReticle(game.hover.x, game.hover.y, 17, '#fff3d0d9', 2);
   if (game.mode === 'playing' && game.crosshair.visible &&
       game.crosshair.panel === panel)
     drawReticle(game.crosshair.x, game.crosshair.y, 19, '#7fe8dc', 2.6);
   ctx.restore();
-  ctx.strokeStyle = 'rgba(255,226,174,0.35)'; ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#ffe2ae59'; ctx.lineWidth = 1.6;
   roundRectPath(ctx, x, y, PANEL_W, PANEL_H, 10); ctx.stroke();
 }
 function drawReticle(x, y, r, colour, width) {
@@ -678,48 +704,39 @@ function drawReticle(x, y, r, colour, width) {
   fillCircle(ctx, x, y, 2.6, colour); ctx.restore();
 }
 
-/** Circular 2x lens over the hovered panel (panel coordinates). */
-function drawLens(panel, t) {
-  const { x: hx, y: hy } = game.hover;
-  const radius = 84;
+const blinkAlpha = (t) => 0.18 + 0.62 * (0.5 + 0.5 * Math.sin(t * 4.2));
+const markerR = (d) => Math.max(d.r * 0.92, 21);
+
+function drawLens(panel, t) { // 2x lens over the hovered panel
+  const { x: hx, y: hy } = game.hover, radius = 84;
   const lctx = lensCanvas.getContext('2d');
   lctx.clearRect(0, 0, PANEL_W, PANEL_H);
   currentScene().paint(lctx, panel, t);
   if (panel === 1 && game.blink) {
     lctx.save();
-    lctx.globalAlpha = 0.18 + 0.62 * (0.5 + 0.5 * Math.sin(t * 4.2));
-    currentScene().paint(lctx, 0, t);
-    lctx.restore();
+    lctx.globalAlpha = blinkAlpha(t);
+    currentScene().paint(lctx, 0, t); lctx.restore();
   }
   const sx = clamp(hx - radius / 2, 0, PANEL_W - radius);
   const sy = clamp(hy - radius / 2, 0, PANEL_H - radius);
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(hx, hy, radius, 0, Math.PI * 2);
-  ctx.clip();
+  ctx.beginPath(); ctx.arc(hx, hy, radius, 0, Math.PI * 2); ctx.clip();
   ctx.drawImage(lensCanvas, sx, sy, radius, radius,
     hx - (hx - sx) * 2, hy - (hy - sy) * 2, radius * 2, radius * 2);
-  ctx.strokeStyle = '#ffb84d';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#ffb84d'; ctx.lineWidth = 5;
   for (const index of game.found) {
     const d = currentScene().differences[index];
-    ctx.beginPath();
-    ctx.arc(hx + (d.x - hx) * 2, hy + (d.y - hy) * 2,
-      Math.max(d.r * 0.92, 21) * 2, 0, Math.PI * 2);
-    ctx.stroke();
+    const mx = hx + (d.x - hx) * 2, my = hy + (d.y - hy) * 2;
+    const mr = markerR(d) * 2;
+    ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.stroke();
+    if (game.a11y.shape) diamond(mx, my, mr + 12, '#ffffff', 4);
   }
-  ctx.restore();
-  ctx.save();
-  ctx.strokeStyle = '#ffd166';
-  ctx.lineWidth = 3.5;
-  ctx.shadowColor = 'rgba(0,0,0,0.65)';
-  ctx.shadowBlur = 14;
-  ctx.beginPath();
-  ctx.arc(hx, hy, radius, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.restore(); ctx.save();
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3.5;
+  ctx.shadowColor = '#000a'; ctx.shadowBlur = 14;
+  ctx.beginPath(); ctx.arc(hx, hy, radius, 0, Math.PI * 2); ctx.stroke();
   ctx.shadowBlur = 0;
-  fillCircle(ctx, hx, hy, 2.6, '#ffd166');
-  ctx.restore();
+  fillCircle(ctx, hx, hy, 2.6, '#ffd166'); ctx.restore();
 }
 
 function drawFoundMarker(diff, t) {
@@ -727,33 +744,33 @@ function drawFoundMarker(diff, t) {
   const age = game.sceneTime - foundAt;
   const pop = age < 0.45 ? easeOutBack(clamp(age / 0.45, 0, 1)) : 1;
   const breathe = 1 + Math.sin(t * 2.4 + diff.x * 0.02) * 0.02;
-  const radius = Math.max(diff.r * 0.92, 21) * pop * breathe;
+  const radius = markerR(diff) * pop * breathe;
   ctx.save();
-  ctx.strokeStyle = 'rgba(43,26,8,0.78)';
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.arc(diff.x, diff.y, radius + 2, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.shadowColor = 'rgba(255,170,60,0.95)';
-  ctx.shadowBlur = 14;
-  ctx.strokeStyle = '#ffb84d';
-  ctx.lineWidth = 4.6;
-  ctx.beginPath();
-  ctx.arc(diff.x, diff.y, radius, 0, Math.PI * 2);
-  ctx.stroke();
+  const ring = (r, w, colour) => {
+    ctx.strokeStyle = colour; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.arc(diff.x, diff.y, r, 0, Math.PI * 2); ctx.stroke();
+  };
+  ring(radius + 2, 8, '#2b1a08c7');
+  ctx.shadowColor = '#ffaa3cf2'; ctx.shadowBlur = 14;
+  ring(radius, 4.6, '#ffb84d');
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = 'rgba(255,246,229,0.95)';
-  ctx.lineWidth = 2.1;
-  ctx.beginPath();
-  ctx.arc(diff.x, diff.y, Math.max(radius - 6, 8), 0, Math.PI * 2);
-  ctx.stroke();
+  ring(Math.max(radius - 6, 8), 2.1, '#fff6e5f2');
+  if (game.a11y.shape) diamond(diff.x, diff.y, radius + 9, '#ffffff', 3.4);
   ctx.restore();
+}
+function diamond(x, y, r, colour, w) {
+  ctx.strokeStyle = colour; ctx.lineWidth = w;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r); ctx.lineTo(x + r, y);
+  ctx.lineTo(x, y + r); ctx.lineTo(x - r, y);
+  ctx.closePath(); ctx.stroke();
 }
 
 function drawEffects() {
-  game.mistakeMarks = game.mistakeMarks.filter((m) => game.sceneTime - m.at <= 0.8);
-  game.sparkles = game.sparkles.filter((s) => game.sceneTime - s.at <= 0.85);
-  game.floaters = game.floaters.filter((f) => game.sceneTime - f.at <= 1.2);
+  for (const [k, life] of [['mistakeMarks', 0.8], ['sparkles', 0.85],
+    ['floaters', 1.2]]) {
+    game[k] = game[k].filter((e) => game.sceneTime - e.at <= life);
+  }
   if (game.hintRing && game.sceneTime > game.hintRing.until) game.hintRing = null;
 }
 
@@ -767,12 +784,12 @@ function drawConfetti(t) {
     const x = piece.x + piece.vx * age + Math.sin(age * 3.1 + piece.rot) * 13;
     const y = piece.y + piece.vy * age;
     if (y < -30) continue;
-    ctx.save();
-    ctx.translate(x, y);
+    ctx.save(); ctx.translate(x, y);
     ctx.rotate(piece.rot + piece.vr * age);
     ctx.fillStyle = piece.colour;
     const squash = Math.abs(Math.sin(age * 4.4 + piece.rot));
-    ctx.fillRect(-piece.w / 2, -piece.w * 0.32 * squash - 0.8, piece.w, piece.w * 0.64 * squash + 1.6);
+    ctx.fillRect(-piece.w / 2, -piece.w * 0.32 * squash - 0.8,
+      piece.w, piece.w * 0.64 * squash + 1.6);
     ctx.restore();
   }
 }
@@ -797,11 +814,9 @@ canvas.addEventListener('pointerdown', (event) => {
   const hit = eventToPanel(event);
   if (hit) markAt(hit.panel, hit.x, hit.y);
 });
-
 function moveCrosshair(dx, dy) {
   const cross = game.crosshair;
-  cross.visible = true;
-  cross.x += dx;
+  cross.visible = true; cross.x += dx;
   cross.y = clamp(cross.y + dy, 8, PANEL_H - 8);
   if (cross.x > PANEL_W - 8) {
     if (cross.panel === 0) { cross.panel = 1; cross.x = 10; }
@@ -812,9 +827,10 @@ function moveCrosshair(dx, dy) {
     else cross.x = 8;
   }
 }
-
 document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
+  if (event.repeat && !['arrowup', 'arrowdown', 'arrowleft', 'arrowright',
+    'w', 'a', 's', 'd'].includes(key)) return;
   if ((key === 'enter' || key === ' ') &&
       document.activeElement && document.activeElement.tagName === 'BUTTON') return;
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
@@ -824,8 +840,8 @@ document.addEventListener('keydown', (event) => {
   if (key === 'm') { toggleSound(); return; }
   if (key === 'b') { toggleBlink(); return; }
   if (key === 'l' && game.mode === 'title') { openAlbum(); return; }
-  if (key === 'escape' &&
-      !els['overlay-album'].classList.contains('hidden')) {
+  if (key === 'y' && game.mode === 'title') { startDaily(); return; }
+  if (key === 'escape' && !els['overlay-album'].classList.contains('hidden')) {
     closeAlbum(); return;
   }
   if (key === 'z') { toggleMagnifier(); return; }
@@ -834,8 +850,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (key === 'r' && (game.mode === 'playing' || game.mode === 'paused')) {
-    restartScene();
-    return;
+    restartScene(); return;
   }
   if (game.mode !== 'playing') return;
   const step = event.shiftKey ? 42 : 15;
@@ -848,7 +863,6 @@ document.addEventListener('keydown', (event) => {
     markAt(game.crosshair.panel, game.crosshair.x, game.crosshair.y);
   } else if (key === 'h') useHint();
 });
-
 function restartScene() {
   if (game.shotMode) { startRun(false, game.sceneIndex); return; }
   if (game.snap) Object.assign(game, game.snap);
@@ -857,17 +871,14 @@ function restartScene() {
 
 function toggleMagnifier() {
   if (game.mode !== 'playing' && game.mode !== 'paused') return;
-  game.magnifier = !game.magnifier;
-  updateHud();
+  game.magnifier = !game.magnifier; updateHud();
   setStatus(game.magnifier
-    ? 'Magnifier on — the lens follows your mouse. Clicks still mark differences.'
+    ? 'Magnifier on — the lens follows your mouse.'
     : 'Magnifier off.');
 }
-
 function toggleSound() {
-  audioEnsure();
-  audioSetMuted(!audioState.muted);
-  els['btn-sound'].textContent = audioState.muted ? 'Sound: Off' : 'Sound: On';
+  audioEnsure(); audioSetMuted(!audioState.muted);
+  txt('btn-sound', audioState.muted ? 'Sound: Off' : 'Sound: On');
   if (!audioState.muted) playClickSound();
 }
 
@@ -882,7 +893,7 @@ function wireButtons() {
   for (const [id, fn] of [
     ['btn-hint', useHint], ['btn-blink', toggleBlink],
     ['btn-zoom', toggleMagnifier], ['btn-pause', () => togglePause()],
-    ['btn-sound', toggleSound],
+    ['btn-sound', toggleSound], ['btn-daily', startDaily],
     ['btn-restart', () => {
       if (['playing', 'paused', 'levelDone', 'lose'].includes(game.mode)) restartScene();
     }],
@@ -894,6 +905,7 @@ function wireButtons() {
     ['btn-lose-retry', restartScene], ['btn-lose-menu', showTitle],
   ]) click(id, fn);
   click('btn-next-level', () => {
+    if (game.daily) { showTitle(); return; }
     const next = (game.sceneIndex + 1) % SCENES.length;
     if (game.shotMode) startRun(true, next);
     else if (next === 0 && !game.playAll) startRun(false, 0);
@@ -906,38 +918,37 @@ function wireButtons() {
 
 function setupShotMode(shot) {
   Object.assign(game, { shotMode: shot, frozenTime: 12.5, sceneTime: 12.5,
-    difficulty: 'classic', best: {},
+    difficulty: 'classic', best: {}, daily: false, dailySet: null,
+    dailyDate: '2026-12-17', a11y: shot === 'cover' ? { shape: true } : {},
+    badges: new Set(BADGES.slice(0, 5).map((b) => b[0])),
+    dailyDone: new Set(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']),
     stars: SCENES.map((scene, i) => [3, 2, 3, 2, 3, 2][i] || 0) });
+  applyA11y();
   SCENES.forEach((scene, i) => {
     game.best[bestKey(scene)] = [96, 121, 143, 108, 132, 117][i] || 120;
   });
   game.playMode = (shot === 'scene5' || shot === 'win') ? 'race' : 'journey';
-  game.raceWins = shot === 'win' ? 6 : 0;
-  game.album = new Set();
+  game.raceWins = shot === 'win' ? 6 : 0; game.album = new Set();
   let journalLeft = { title: 37, cover: 41, scene5: 48, win: 60 }[shot] || 0;
   for (const scene of SCENES) {
     scene.differences.forEach((d, i) => {
-      if (journalLeft-- > 0) game.album.add(scene.id + ':' + i);
+      if (journalLeft-- > 0) game.album.add(`${scene.id}:${i}`);
     });
   }
-  if (shot === 'title') {
-    showTitle();
-    return;
-  }
+  if (shot === 'title') { showTitle(); return; }
   const midGame = {
     cover: { scene: 3, found: [0, 2, 4, 8], score: 4675, elapsed: 83,
       streak: 4, mistakes: 1, hover: { panel: 1, x: 502, y: 90 },
       lens: true, blink: true,
-      status: '<strong>' + GUIDE_NAME + ':</strong> Blink Compare ghosts the ' +
+      status: `<strong>${GUIDE_NAME}:</strong> Blink Compare ghosts the ` +
         'original over its twin. <strong>Combo ×3! 6 remain.</strong>' },
     scene5: { scene: 4, found: [1, 2, 6, 9], score: 500, elapsed: 91,
       streak: 4, mistakes: 2, hover: { panel: 0, x: 380, y: 280 }, rival: 3,
-      status: '<strong>Race:</strong> You 4 · ' + RIVAL_NAME + ' 3. ' +
-        GUIDE_NAME + ' whispers, “Blink before the snow settles.”' },
+      status: `<strong>Race:</strong> You 4 · ${RIVAL_NAME} 3. ` +
+        `${GUIDE_NAME} whispers, “Blink before the snow settles.”` },
   }[shot];
   if (midGame) {
-    game.playAll = true;
-    game.score = midGame.score;
+    game.playAll = true; game.score = midGame.score;
     game.bestCombo = Math.max(1, 1 + Math.floor(midGame.streak / 2));
     startScene(Math.min(midGame.scene, SCENES.length - 1));
     for (const index of midGame.found) {
@@ -951,11 +962,9 @@ function setupShotMode(shot) {
     return;
   }
   if (shot === 'win') {
-    const rows = [
-      { stars: 3, time: 96, accuracy: 91 }, { stars: 2, time: 121, accuracy: 83 },
-      { stars: 3, time: 143, accuracy: 100 }, { stars: 2, time: 108, accuracy: 77 },
-      { stars: 3, time: 132, accuracy: 91 }, { stars: 2, time: 117, accuracy: 83 },
-    ];
+    const rows = [[3, 96, 91], [2, 121, 83], [3, 143, 100],
+      [2, 108, 77], [3, 132, 91], [2, 117, 83]]
+      .map(([stars, time, accuracy]) => ({ stars, time, accuracy }));
     game.playAll = true;
     game.runStats = SCENES.map((scene, i) => rows[i] || rows[0]);
     game.stars = game.runStats.map((row) => row.stars);
@@ -968,77 +977,60 @@ function setupShotMode(shot) {
     game.foundAt = new Map([...game.found].map((i) => [i, 3 + i * 0.4]));
     spawnConfetti(190, 'win-shot-confetti');
     for (const piece of game.confetti) piece.born = 10.6;
-    buildProgressDots();
-    showWin();
-    updateHud();
+    buildProgressDots(); showWin(); updateHud();
   }
 }
-
 function frame(now) {
   const dt = Math.min((now - game.lastFrameAt) / 1000 || 0, 0.1);
   game.lastFrameAt = now;
   if (!game.shotMode) {
     if (game.mode !== 'paused') game.sceneTime += dt;
     if (game.mode === 'playing') {
-      game.elapsed += dt;
-      game.totalElapsed += dt;
+      game.elapsed += dt; game.totalElapsed += dt;
       if (game.playMode === 'race') {
         game.rivalTimer += dt;
         while (game.rivalTimer >= game.rivalNext &&
             game.rivalFound < activeIndices().length) {
-          game.rivalTimer -= game.rivalNext;
-          game.rivalFound += 1;
+          game.rivalTimer -= game.rivalNext; game.rivalFound += 1;
           const jitter = makeRng(seedFromWord(
-            'nox' + game.sceneIndex + '-' + game.rivalFound))();
+            `nox${game.sceneIndex}-${game.rivalFound}`))();
           game.rivalNext = raceInterval(game.difficulty, game.sceneIndex) *
             (0.85 + jitter * 0.35);
           if (game.rivalFound >= activeIndices().length) {
-            loseRace();
-            break;
+            loseRace(); break;
           }
           if ([1, Math.ceil(activeIndices().length / 2),
             activeIndices().length - 1].includes(game.rivalFound)) {
             playHintSound();
-            setStatus('<strong>' + RIVAL_NAME + ':</strong> ' +
+            setStatus(`<strong>${RIVAL_NAME}:</strong> ` +
               rivalLine(game.rivalFound, activeIndices().length) +
-              ' <strong>You ' + game.found.size + ' · ' + RIVAL_NAME +
-              ' ' + game.rivalFound + '.</strong>');
+              ` <strong>You ${game.found.size} · ${RIVAL_NAME} ${game.rivalFound}.</strong>`);
           }
         }
         updateRaceBar();
       }
-      els['hud-time'].textContent = timeText();
-      els['hud-time'].classList.toggle('warn',
-        !!diff().countdown && diff().countdown - game.elapsed <= 30);
+      updateTimeHud();
     }
     game.shake = Math.max(0, game.shake - dt * 2.6);
   }
-  render();
-  requestAnimationFrame(frame);
+  render(); requestAnimationFrame(frame);
 }
-
 function fitCanvas() {
   const dpr = clamp(window.devicePixelRatio || 1, 1, 2);
-  canvas.width = STAGE_W * dpr;
-  canvas.height = STAGE_H * dpr;
+  canvas.width = STAGE_W * dpr; canvas.height = STAGE_H * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-
 function init() {
-  loadPrefs();
-  fitCanvas();
-  wireButtons();
-  const params = new URLSearchParams(window.location.search);
-  const shot = params.get('shot');
+  loadPrefs(); fitCanvas(); wireButtons();
+  const shot = new URLSearchParams(window.location.search).get('shot');
   if (shot && ['cover', 'title', 'scene5', 'win'].includes(shot)) {
     setupShotMode(shot);
-  } else {
-    showTitle();
-  }
+  } else showTitle();
   requestAnimationFrame(frame);
 }
 
 window.__twinLanterns = { game, markAt, useHint, startRun, startScene,
-  toggleBlink, openAlbum, closeAlbum, SCENES };
+  toggleBlink, openAlbum, closeAlbum, SCENES, dailyInfo, dailyStreak,
+  startDaily, award, BADGES };
 
 init();

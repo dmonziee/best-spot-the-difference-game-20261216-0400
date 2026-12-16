@@ -1,9 +1,7 @@
 'use strict';
 /* Snowy Cabin. */
-const cbF=fillCircle,cbE=fillEllipse,cbL=strokeLine,cbR=fillRoundRect,cbG=glowWash,cbM=makeRng,cbQ=randRange,cbSi=Math.sin;
+const cbF=fillCircle,cbE=fillEllipse,cbL=strokeLine,cbR=fillRoundRect,cbG=glowWash,cbM=makeRng,cbQ=randRange,cbSi=Math.sin,cbP=fillPoly;
 const cbSn='#eef8ff',cbSh='#5a82af66';
-function cbP(c,p,col){c.fillStyle=col;c.beginPath();
-for(let i=0;i<p.length;i+=2)i?c.lineTo(p[i],p[i+1]):c.moveTo(p[i],p[i+1]);c.closePath();c.fill();}
 function cbT(c,x,y,s,col){
 cbE(c,x,y+3,s*.3,s*.045,'#5078aa59');c.fillStyle='#4a3220';c.fillRect(x-s*.035,y-s*.15,s*.07,s*.15);
 for(let i=0;i<4;i++){const w=s*(.54-i*.1),by=y-i*s*.19,ty=by-s*.4;

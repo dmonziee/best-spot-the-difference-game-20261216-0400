@@ -1,7 +1,6 @@
 'use strict';
 /* Harbour at Dawn. */
-const hbC=fillCircle,hbE=fillEllipse,hbL=strokeLine,hbR=fillRoundRect,hbPi=Math.PI;
-function hbP(c,p,f){c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath();c.fillStyle=f;c.fill();}
+const hbC=fillCircle,hbE=fillEllipse,hbL=strokeLine,hbR=fillRoundRect,hbPi=Math.PI,hbP=fillPoly;
 function hbGull(c,x,y,s,f,col){c.strokeStyle=col;c.lineWidth=2.4;c.lineCap='round';c.beginPath();c.moveTo(x-s,y);c.quadraticCurveTo(x-s*.45,y-s*.6-f,x,y);c.quadraticCurveTo(x+s*.45,y-s*.6-f,x+s,y);c.stroke();hbE(c,x,y+1,s*.32,s*.16,col);}
 function hbBoat(c,x,y,s,hull,sail,pat,flag,num,t,ph){c.save();c.translate(x,y+Math.sin(t*1.25+ph)*3);c.rotate(Math.sin(t*.85+ph)*.016);c.scale(s,s);
 hbL(c,0,-94,-52,-4,1,'#4a4060');hbL(c,0,-94,56,-5,1,'#4a4060');

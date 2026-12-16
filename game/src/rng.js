@@ -1,9 +1,9 @@
-// Twin Lanterns — deterministic randomness: fixed seeds, so panels match
-// except for planted differences; no Math.random for visible content.
-
+// Deterministic randomness: fixed seeds, so both panels match.
 'use strict';
 
-/** Seeded generator (mulberry32). */
+const TAU = Math.PI * 2;
+
+// Seeded generator (mulberry32).
 function makeRng(seed) {
   let state = (seed >>> 0) || 1;
   return function next() {
@@ -24,19 +24,12 @@ function seedFromWord(word) {
   return hash >>> 0;
 }
 
-function randRange(rng, min, max) {
-  return min + rng() * (max - min);
-}
+const randRange = (rng, min, max) => min + rng() * (max - min);
+const randPick = (rng, list) => list[Math.floor(rng() * list.length) % list.length];
+const clamp = (value, min, max) => value < min ? min : value > max ? max : value;
+const lerp = (a, b, t) => a + (b - a) * t;
 
-function randInt(rng, min, max) {
-  return min + Math.floor(rng() * (max - min + 1));
-}
-
-function randPick(rng, list) {
-  return list[Math.floor(rng() * list.length) % list.length];
-}
-
-/** Scatter points ≥minDist apart; identical placement in both panels. */
+// Scatter points ≥minDist apart; identical in both panels.
 function scatterPoints(seed, count, box, minDist) {
   const rng = makeRng(seed);
   const points = [];
@@ -46,8 +39,7 @@ function scatterPoints(seed, count, box, minDist) {
     const y = randRange(rng, box.y, box.y + box.h);
     let clear = true;
     for (const p of points) {
-      const dx = p.x - x;
-      const dy = p.y - y;
+      const dx = p.x - x, dy = p.y - y;
       if (dx * dx + dy * dy < minDist * minDist) { clear = false; break; }
     }
     if (clear) points.push({ x, y, r: rng() });
@@ -55,21 +47,7 @@ function scatterPoints(seed, count, box, minDist) {
   return points;
 }
 
-function clamp(value, min, max) {
-  return value < min ? min : value > max ? max : value;
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function easeOutCubic(t) {
-  const u = 1 - t;
-  return 1 - u * u * u;
-}
-
 function easeOutBack(t) {
-  const c = 1.70158;
-  const u = t - 1;
+  const c = 1.70158, u = t - 1;
   return 1 + (c + 1) * u * u * u + c * u * u;
 }

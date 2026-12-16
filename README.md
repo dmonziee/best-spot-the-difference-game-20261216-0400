@@ -58,6 +58,10 @@ stars earned and your best time.
   Finish first for a margin bonus; if Nox finishes first, retry the scene.
 - **Difference Album:** every difference you ever find is journaled by name,
   grouped by scene, with completion percentage kept between visits.
+- **Daily Lantern:** one seeded scene a day with 7 changes and a streak
+  tracker, plus **10 badges** to earn along the way.
+- **Accessibility:** diamond markers, high contrast and larger text toggles
+  on the title screen.
 - **Magnifier:** a circular 2× lens follows the mouse for close inspection;
   clicks still mark differences normally.
 - **Hints:** a hint rings one hiding place in teal for a few seconds and
@@ -69,7 +73,7 @@ stars earned and your best time.
   combo and best-time records kept between visits.
 
 Sound is synthesized live with WebAudio — chimes, a soft mistake buzz, a
-little fanfare and a quiet evening pad underneath. No audio files, no images,
+little fanfare and per-scene ambient themes underneath. No audio files, no images,
 no network: everything is drawn and sounded by the code in `game/`.
 
 ## Running it

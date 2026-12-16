@@ -1,18 +1,20 @@
-// Twin Lanterns — painting primitives (592x444 panel space, shared by
-// both panels; scene painters in scenes.js compose these).
-
+// Painting primitives (592x444 panel space, shared by both panels).
 'use strict';
 
-function vGrad(ctx, y0, y1, stops) {
-  const g = ctx.createLinearGradient(0, y0, 0, y1);
+function gradStops(g, stops) {
   for (const [at, colour] of stops) g.addColorStop(at, colour);
   return g;
 }
+const vGrad = (ctx, y0, y1, stops) =>
+  gradStops(ctx.createLinearGradient(0, y0, 0, y1), stops);
+const rGrad = (ctx, x, y, r0, r1, stops) =>
+  gradStops(ctx.createRadialGradient(x, y, r0, x, y, r1), stops);
 
-function rGrad(ctx, x, y, r0, r1, stops) {
-  const g = ctx.createRadialGradient(x, y, r0, x, y, r1);
-  for (const [at, colour] of stops) g.addColorStop(at, colour);
-  return g;
+// Point at u along a sagging string (quadratic curve).
+function quadPoint(x0, y0, x1, y1, sag, u) {
+  const mx = (x0 + x1) / 2, my = Math.max(y0, y1) + sag * 2, v = 1 - u;
+  return { x: v * v * x0 + 2 * v * u * mx + u * u * x1,
+    y: v * v * y0 + 2 * v * u * my + u * u * y1 };
 }
 
 function roundRectPath(ctx, x, y, w, h, r) {
@@ -30,24 +32,24 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function fillRoundRect(ctx, x, y, w, h, r, colour) {
+function fillPath(ctx, colour, path) {
   ctx.fillStyle = colour;
-  roundRectPath(ctx, x, y, w, h, r);
-  ctx.fill();
+  ctx.beginPath(); path(); ctx.fill();
 }
+const fillRoundRect = (ctx, x, y, w, h, r, colour) =>
+  fillPath(ctx, colour, () => roundRectPath(ctx, x, y, w, h, r));
+const fillCircle = (ctx, x, y, r, colour) =>
+  fillPath(ctx, colour, () => ctx.arc(x, y, r, 0, TAU));
+const fillEllipse = (ctx, x, y, rx, ry, colour, rotation) =>
+  fillPath(ctx, colour, () => ctx.ellipse(x, y, rx, ry, rotation || 0, 0, TAU));
 
-function fillCircle(ctx, x, y, r, colour) {
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-function fillEllipse(ctx, x, y, rx, ry, colour, rotation) {
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, rotation || 0, 0, Math.PI * 2);
-  ctx.fill();
+// Filled polygon from flat [x, y, x, y, …] points.
+function fillPoly(ctx, points, colour) {
+  fillPath(ctx, colour, () => {
+    ctx.moveTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+    ctx.closePath();
+  });
 }
 
 function strokeLine(ctx, x0, y0, x1, y1, width, colour) {
@@ -65,14 +67,14 @@ function glowWash(ctx, x, y, r, colour, alpha) {
   ctx.globalAlpha = alpha;
   ctx.fillStyle = rGrad(ctx, x, y, 0, r, [[0, colour], [1, 'rgba(255,190,90,0)']]);
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.arc(x, y, r, 0, TAU);
   ctx.fill();
   ctx.restore();
 }
 
-function drawSparkle(ctx, x, y, r, colour, alpha) {
+function drawSparkle(ctx, x, y, r, colour, alpha = 1) {
   ctx.save();
-  ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+  ctx.globalAlpha = alpha;
   ctx.fillStyle = colour;
   ctx.beginPath();
   ctx.moveTo(x, y - r);
@@ -84,12 +86,10 @@ function drawSparkle(ctx, x, y, r, colour, alpha) {
   ctx.restore();
 }
 
-/** Paper lantern at (x, y); ribs/core shaded from `body` by overlay. */
 function drawPaperLantern(ctx, x, y, r, body, rib, sway) {
-  const tilt = sway || 0;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(tilt);
+  ctx.rotate(sway || 0);
   glowWash(ctx, 0, r * 1.15, r * 3.1, '#ffbe5a', 0.34);
   strokeLine(ctx, 0, -r * 0.55, 0, 0, 2, '#5a4028');
   fillRoundRect(ctx, -r * 0.42, -2, r * 0.84, r * 0.34, 2, '#7a4a21');
@@ -128,9 +128,7 @@ function drawBulbString(ctx, x0, y0, x1, y1, sag, count, colours, t, phase) {
   ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + sag * 2, x1, y1);
   ctx.stroke();
   for (let i = 0; i < count; i++) {
-    const u = (i + 0.5) / count;
-    const bx = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * ((x0 + x1) / 2) + u * u * x1;
-    const by = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * (Math.max(y0, y1) + sag * 2) + u * u * y1;
+    const { x: bx, y: by } = quadPoint(x0, y0, x1, y1, sag, (i + 0.5) / count);
     const twinkle = 0.82 + 0.18 * Math.sin(t * 2.4 + phase + i * 1.7);
     glowWash(ctx, bx, by + 7, 17, '#ffc46e', 0.4 * twinkle);
     strokeLine(ctx, bx, by, bx, by + 4, 1.6, '#3a2c1c');
@@ -141,13 +139,13 @@ function drawBulbString(ctx, x0, y0, x1, y1, sag, count, colours, t, phase) {
 
 function drawWindow(ctx, x, y, w, h, lit, frameColour) {
   fillRoundRect(ctx, x - 3, y - 3, w + 6, h + 6, 3, frameColour);
+  ctx.fillStyle = vGrad(ctx, y, y + h, lit
+    ? [[0, '#ffe9b0'], [0.6, '#ffc46e'], [1, '#f09a3e']]
+    : [[0, '#2c3560'], [1, '#1d2347']]);
+  ctx.fillRect(x, y, w, h);
   if (lit) {
-    ctx.fillStyle = vGrad(ctx, y, y + h, [[0, '#ffe9b0'], [0.6, '#ffc46e'], [1, '#f09a3e']]);
-    ctx.fillRect(x, y, w, h);
     glowWash(ctx, x + w / 2, y + h / 2, w * 1.15, '#ffbe5a', 0.3);
   } else {
-    ctx.fillStyle = vGrad(ctx, y, y + h, [[0, '#2c3560'], [1, '#1d2347']]);
-    ctx.fillRect(x, y, w, h);
     ctx.fillStyle = 'rgba(190,205,255,0.16)';
     ctx.beginPath();
     ctx.moveTo(x + 3, y + h);
@@ -249,7 +247,7 @@ function drawBird(ctx, x, y, s, body, belly, wing) {
 function drawFoliage(ctx, cx, cy, radius, colours, seed, blobs) {
   const rng = makeRng(seed);
   for (let i = 0; i < blobs; i++) {
-    const angle = rng() * Math.PI * 2;
+    const angle = rng() * TAU;
     const dist = Math.sqrt(rng()) * radius * 0.78;
     const bx = cx + Math.cos(angle) * dist * 1.18;
     const by = cy + Math.sin(angle) * dist * 0.82;
@@ -257,7 +255,7 @@ function drawFoliage(ctx, cx, cy, radius, colours, seed, blobs) {
     fillCircle(ctx, bx, by, br, colours[i % colours.length]);
   }
   for (let i = 0; i < Math.floor(blobs / 2); i++) {
-    const angle = rng() * Math.PI * 2;
+    const angle = rng() * TAU;
     const dist = Math.sqrt(rng()) * radius * 0.7;
     fillCircle(ctx, cx + Math.cos(angle) * dist * 1.18 - radius * 0.08,
       cy + Math.sin(angle) * dist * 0.82 - radius * 0.12,
@@ -269,7 +267,6 @@ function drawJar(ctx, x, y, w, h, fill, lidColour) {
   fillRoundRect(ctx, x, y + h * 0.16, w, h * 0.84, w * 0.24, 'rgba(210,230,240,0.35)');
   fillRoundRect(ctx, x + 2.5, y + h * 0.34, w - 5, h * 0.62, w * 0.2, fill);
   fillRoundRect(ctx, x + w * 0.14, y, w * 0.72, h * 0.2, 2.5, lidColour);
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
   fillRoundRect(ctx, x + w * 0.16, y + h * 0.3, w * 0.16, h * 0.55, w * 0.08, 'rgba(255,255,255,0.45)');
 }
 
@@ -319,7 +316,6 @@ function drawKoi(ctx, x, y, s, angle, body, patch, swim) {
   fillEllipse(ctx, 12, -2.5, 10, 6, patch, 0.25);
   fillEllipse(ctx, -9, 3, 8.5, 5.2, patch, -0.3);
   fillEllipse(ctx, -21, -2, 5, 3.6, patch, 0.2);
-  ctx.fillStyle = patch;
   ctx.globalAlpha = 0.8;
   fillEllipse(ctx, 13, -11.5, 8, 3.6, patch, -0.65);
   fillEllipse(ctx, 13, 11.5, 8, 3.6, patch, 0.65);
@@ -335,13 +331,11 @@ function drawLilyPad(ctx, x, y, r, notchAngle, flower) {
   ctx.fillStyle = vGrad(ctx, y - r, y + r, [[0, '#3f9e63'], [1, '#2b7a4b']]);
   ctx.beginPath();
   ctx.moveTo(x, y);
-  ctx.arc(x, y, r, notchAngle + 0.32, notchAngle + Math.PI * 2 - 0.32);
+  ctx.arc(x, y, r, notchAngle + 0.32, notchAngle + TAU - 0.32);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = 'rgba(20,70,40,0.5)';
-  ctx.lineWidth = 1.4;
   for (let i = 0; i < 5; i++) {
-    const a = notchAngle + 0.7 + i * ((Math.PI * 2 - 1.4) / 4);
+    const a = notchAngle + 0.7 + i * ((TAU - 1.4) / 4);
     strokeLine(ctx, x, y, x + Math.cos(a) * r * 0.88, y + Math.sin(a) * r * 0.88, 1.2, 'rgba(20,70,40,0.45)');
   }
   fillCircle(ctx, x, y, r * 0.12, '#57b877');
@@ -396,21 +390,10 @@ function drawBunting(ctx, x0, y0, x1, y1, sag, colours, count) {
   ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + sag * 2, x1, y1);
   ctx.stroke();
   for (let i = 0; i < count; i++) {
-    const u0 = i / count;
-    const u1 = (i + 0.82) / count;
-    const point = (u) => [
-      (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * ((x0 + x1) / 2) + u * u * x1,
-      (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * (Math.max(y0, y1) + sag * 2) + u * u * y1,
-    ];
-    const [ax, ay] = point(u0);
-    const [bx, by] = point(u1);
-    ctx.fillStyle = colours[i % colours.length];
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
-    ctx.lineTo((ax + bx) / 2, Math.max(ay, by) + 21);
-    ctx.closePath();
-    ctx.fill();
+    const a = quadPoint(x0, y0, x1, y1, sag, i / count);
+    const b = quadPoint(x0, y0, x1, y1, sag, (i + 0.82) / count);
+    fillPoly(ctx, [a.x, a.y, b.x, b.y,
+      (a.x + b.x) / 2, Math.max(a.y, b.y) + 21], colours[i % colours.length]);
   }
 }
 
