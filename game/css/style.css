@@ -1,4 +1,4 @@
-/* Twin Lanterns — page chrome: header, HUD chips, stage frame, overlays, footer. */
+/* Twin Lanterns page chrome */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -20,76 +20,78 @@ body {
   width: 1280px;
   max-width: 100vw;
   margin: 0 auto;
-  padding: 10px 14px 8px;
+  padding: 8px 10px 6px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-/* ---------- header ---------- */
 
 #topbar {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 4px 6px 2px;
+  gap: 10px;
+  padding: 2px 2px;
 }
 
-#brand { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
-#brand-lantern { width: 30px; height: 39px; filter: drop-shadow(0 0 7px rgba(255, 184, 77, 0.75)); }
+#brand { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
+#brand-lantern { width: 24px; height: 31px; filter: drop-shadow(0 0 7px rgba(255, 184, 77, 0.75)); }
 #brand-text h1 {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 25px;
+  font-size: 18px;
+  white-space: nowrap;
   letter-spacing: 0.4px;
   line-height: 1.02;
   color: #ffe9c4;
   text-shadow: 0 2px 10px rgba(255, 160, 60, 0.35);
 }
 #brand-text p {
-  font-size: 11.5px;
-  letter-spacing: 2.6px;
+  font-size: 9.5px;
+  letter-spacing: 1.7px;
+  white-space: nowrap;
   text-transform: uppercase;
   color: #c9b8ff;
 }
 
-#hud { display: flex; gap: 8px; flex: 1 1 auto; justify-content: center; }
+#hud { display: flex; gap: 5px; flex: 1 1 auto; justify-content: center; }
 
 .hud-chip {
   background: rgba(255, 246, 229, 0.07);
   border: 1px solid rgba(255, 214, 150, 0.28);
   border-radius: 12px;
-  padding: 5px 13px 6px;
+  padding: 3px 7px 4px;
   text-align: center;
-  min-width: 74px;
+  min-width: 56px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .hud-chip.hud-found {
   background: linear-gradient(180deg, rgba(255, 184, 77, 0.24), rgba(255, 140, 66, 0.16));
   border-color: rgba(255, 196, 110, 0.65);
-  min-width: 218px;
+  min-width: 184px;
 }
 .hud-label {
   display: block;
-  font-size: 9.5px;
-  letter-spacing: 2px;
+  font-size: 9px;
+  letter-spacing: 1.3px;
+  white-space: nowrap;
   text-transform: uppercase;
   color: #d8c9ff;
 }
-.hud-value { display: block; font-size: 17px; font-weight: 700; line-height: 1.18; color: #fff6e5; }
-.hud-found .hud-value { font-size: 18px; color: #ffe2ae; white-space: nowrap; }
+.hud-value { display: block; font-size: 15px; font-weight: 700; line-height: 1.18; color: #fff6e5; white-space: nowrap; }
+.hud-found .hud-value { font-size: 16px; color: #ffe2ae; }
 #hud-hints { color: #ffd166; letter-spacing: 3px; font-size: 14px; padding-top: 2px; }
 
-#controls { display: flex; gap: 6px; flex: 0 0 auto; }
+#controls { display: flex; gap: 5px; flex: 0 0 auto; }
 
 button {
   font: inherit;
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 600;
   color: #ffe9c4;
   background: rgba(255, 246, 229, 0.08);
   border: 1px solid rgba(255, 214, 150, 0.4);
   border-radius: 10px;
-  padding: 8px 13px;
+  padding: 6px 7px;
   cursor: pointer;
   transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
 }
@@ -105,7 +107,6 @@ button.primary {
 button.primary:hover { background: linear-gradient(180deg, #ffc46e, #f79c42); }
 button:focus-visible, canvas:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
 
-/* ---------- stage ---------- */
 
 #stage-wrap {
   position: relative;
@@ -125,7 +126,6 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid #ffd166; outline
   background: #191640;
 }
 
-/* ---------- overlays ---------- */
 
 .overlay {
   position: absolute;
@@ -144,66 +144,65 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid #ffd166; outline
   width: 430px;
   max-width: 92%;
   text-align: center;
-  padding: 26px 34px 24px;
+  padding: 11px 24px 10px;
   border-radius: 20px;
   background: linear-gradient(180deg, rgba(43, 34, 92, 0.96), rgba(28, 22, 68, 0.97));
   border: 1px solid rgba(255, 214, 150, 0.45);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
-.card-wide { width: 640px; }
+.card-wide { width: 1140px; }
 .card h2 {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 32px;
   color: #ffe9c4;
   margin-bottom: 6px;
 }
-.card h2.game-title { font-size: 54px; letter-spacing: 0.5px; text-shadow: 0 3px 18px rgba(255, 160, 60, 0.45); }
-.card h2.game-title.small { font-size: 42px; }
-.game-subtitle { font-size: 16px; color: #ffd9a0; margin-bottom: 12px; }
-.howto { font-size: 14.5px; line-height: 1.55; color: #e9defc; margin-bottom: 16px; }
-.keys-line { font-size: 12px; color: #b7a8e8; margin-top: 14px; line-height: 1.6; }
+.card h2.game-title { font-size: 32px; letter-spacing: 0.5px; margin: 0; text-shadow: 0 3px 18px rgba(255, 160, 60, 0.45); }
+.card h2.game-title.small { font-size: 32px; }
+.game-subtitle { font-size: 14px; color: #ffd9a0; margin: 0 0 3px; }
+.howto { font-size: 12.5px; line-height: 1.45; color: #e9defc; margin-bottom: 7px; }
+.keys-line { font-size: 11.5px; color: #b7a8e8; margin-top: 6px; line-height: 1.5; }
 
-#level-select { display: flex; gap: 10px; justify-content: center; margin-bottom: 16px; }
+#level-select { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 9px; }
 .level-card {
-  flex: 1 1 0;
-  padding: 12px 8px 10px;
+  display: flex; gap: 10px; align-items: center;
+  padding: 7px 9px;
   border-radius: 14px;
   background: rgba(255, 246, 229, 0.06);
   border: 1px solid rgba(255, 214, 150, 0.35);
   color: #fff6e5;
-  text-align: center;
+  text-align: left;
 }
-.level-card:hover { background: rgba(255, 184, 77, 0.18); }
+.level-card:hover { background: rgba(255, 184, 77, 0.18); transform: translateY(-3px); }
 .level-card .level-num { display: block; font-size: 10.5px; letter-spacing: 2px; text-transform: uppercase; color: #c9b8ff; }
-.level-card .level-name { display: block; font-family: Georgia, serif; font-size: 17px; margin: 3px 0 2px; color: #ffe9c4; }
-.level-card .level-meta { display: block; font-size: 11.5px; color: #cfc2f5; }
+.level-card .level-name { display: block; font-family: Georgia, serif; font-size: 16.5px; margin: 1px 0; color: #ffe9c4; }
+.level-card .level-meta { display: block; font-size: 11.5px; color: #ffd9a0; }
 .level-card .level-stars { display: block; font-size: 14px; color: #ffd166; letter-spacing: 2px; min-height: 18px; }
 .level-card .level-stars .dim { color: rgba(255, 246, 229, 0.22); }
 
 .card-actions { display: flex; gap: 10px; justify-content: center; }
 .card-actions.column { flex-direction: column; align-items: stretch; }
-.card-actions button { font-size: 15px; padding: 11px 22px; border-radius: 12px; }
+.card-actions button { font-size: 15px; padding: 8px 22px; border-radius: 12px; }
 
 .stars { font-size: 40px; letter-spacing: 8px; color: #ffd166; text-shadow: 0 0 16px rgba(255, 190, 80, 0.7); margin: 4px 0 12px; }
 .stars .dim { color: rgba(255, 246, 229, 0.22); text-shadow: none; }
-.stars.big { font-size: 52px; }
+.stars.big { font-size: 28px; letter-spacing: 4px; margin: 0 0 6px; }
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin-bottom: 18px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
 }
 .stat-grid > div {
   background: rgba(255, 246, 229, 0.06);
   border: 1px solid rgba(255, 214, 150, 0.25);
   border-radius: 12px;
-  padding: 9px 4px 7px;
+  padding: 6px 4px 5px;
 }
 .stat-grid dt { font-size: 10px; letter-spacing: 1.8px; text-transform: uppercase; color: #c9b8ff; }
-.stat-grid dd { font-size: 21px; font-weight: 700; color: #ffe9c4; }
+.stat-grid dd { font-size: 17px; font-weight: 700; color: #ffe9c4; }
 
-/* ---------- footer ---------- */
 
 #statusbar {
   display: flex;
@@ -229,3 +228,51 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid #ffd166; outline
 }
 #status-line { font-size: 14.5px; color: #e9defc; }
 #status-line strong { color: #ffd9a0; }
+
+/* difficulty, cards, combo, win rows */
+#hud-combo{color:#ffd166}
+#hud-combo-chip.pulse{animation:cp .45s ease}
+@keyframes cp{40%{transform:scale(1.15);border-color:#ffd166}}
+#hud-time.warn{color:#ff9d9d}
+#difficulty-select{display:flex;gap:8px;justify-content:center;margin-bottom:8px}
+.diff-btn{padding:5px 16px;border-radius:999px}
+.diff-btn small{display:block;font-size:10px;font-weight:500;color:#cfc2f5}
+.diff-btn.selected{background:linear-gradient(180deg,#ffb84d,#f08a2e);color:#3d2005;border-color:#ffd9a0}
+.diff-btn.selected small{color:#6b3d10}
+.level-card canvas{flex:none;width:140px;height:105px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.level-tag{display:block;font-size:11px;line-height:1.3;color:#cfc2f5;min-height:28px}
+#overlay-win .card{width:780px}
+.stars .of{font-size:18px;color:#ffd9a0;letter-spacing:0}
+#win-breakdown{margin-bottom:10px;border:1px solid rgba(255,214,150,.25);border-radius:12px;overflow:hidden}
+.win-row{display:grid;grid-template-columns:1fr 84px 56px 96px;gap:8px;align-items:center;padding:3px 14px;font-size:13px;text-align:left;background:rgba(255,246,229,.05)}
+.win-row:nth-child(even){background:rgba(255,246,229,.1)}
+.wr-stars{color:#ffd166;letter-spacing:2px}
+.win-row .dim{color:rgba(255,246,229,.22)}
+.win-row span:last-child{text-align:right;color:#cfc2f5}
+#level-stat-best{font-size:15px;padding-top:3px}
+
+/* Narrow viewports (1280px screenshots unaffected). */
+@media (max-width:1220px){
+  #topbar{flex-wrap:wrap}
+  #hud{flex-wrap:wrap;justify-content:flex-start}
+  .hud-chip{min-width:0}
+  .hud-chip.hud-found{min-width:0}
+  #controls{flex-wrap:wrap}
+  #stage{width:100%;height:auto;aspect-ratio:1240/520}
+  .overlay{overflow-y:auto;align-items:flex-start;padding:8px}
+  .card{margin:0 auto;max-width:100%}
+  #level-select{grid-template-columns:repeat(2,1fr)}
+  #difficulty-select{flex-wrap:wrap}
+  #statusbar{flex-wrap:wrap}
+}
+@media (max-width:560px){
+  #level-select{grid-template-columns:1fr}
+  .level-card canvas{width:96px;height:72px}
+  .card{padding:10px 12px}
+  .card h2,.card h2.game-title{font-size:24px}
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .win-row{grid-template-columns:1fr 70px 48px;padding:3px 8px}
+  .win-row span:last-child{display:none}
+  #brand-text p{display:none}
+}
+

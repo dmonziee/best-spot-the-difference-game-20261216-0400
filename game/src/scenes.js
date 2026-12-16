@@ -351,7 +351,7 @@ const SCENE_LANTERN_LANE = {
   tagline: 'A lamplit village street at dusk',
   paint: paintLanternLane,
   differences: [
-    { x: 508, y: 64, r: 34, label: 'The moon shrank a little.' },
+    { x: 508, y: 64, r: 48, label: 'The moon shrank a little.' },
     { x: 104, y: 62, r: 30, label: 'One bird left the wire.' },
     { x: 242, y: 188, r: 34, label: 'A lantern changed its colour.' },
     { x: 391, y: 240, r: 32, label: 'A lantern is missing from the lower string.' },
@@ -806,10 +806,10 @@ const SCENE_COZY_BAKERY = {
   paint: paintCozyBakery,
   differences: [
     { x: 407, y: 54, r: 30, label: 'One bunting flag changed colour.' },
-    { x: 262, y: 84, r: 36, label: 'A pendant lamp went out.' },
+    { x: 262, y: 84, r: 44, label: 'A pendant lamp went out.' },
     { x: 252, y: 143, r: 36, label: 'The painting shows moonrise now.' },
     { x: 126, y: 264, r: 32, label: 'The windowsill flowers changed colour.' },
-    { x: 379, y: 182, r: 38, label: 'The berry tart costs more today.' },
+    { x: 430, y: 180, r: 32, label: 'The berry tart costs more today.' },
     { x: 532, y: 132, r: 40, label: 'The bakery clock jumped ahead.' },
     { x: 450, y: 222, r: 34, label: 'A loaf is missing from the shelf.' },
     { x: 456, y: 290, r: 30, label: 'That jam changed flavour.' },
@@ -1236,7 +1236,7 @@ const SCENE_KOI_POND = {
   differences: [
     { x: 172, y: 138, r: 32, label: 'The wind chime is gone from the maple.' },
     { x: 454, y: 128, r: 30, label: 'The dragonfly changed colour.' },
-    { x: 300, y: 202, r: 34, label: 'The lantern under the bridge vanished.' },
+    { x: 300, y: 202, r: 46, label: 'The lantern under the bridge vanished.' },
     { x: 518, y: 190, r: 40, label: 'The stone lantern went dark.' },
     { x: 432, y: 254, r: 38, label: 'A koi swam away.' },
     { x: 120, y: 292, r: 34, label: 'The frog hopped off its pad.' },

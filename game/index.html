@@ -30,7 +30,7 @@
 
     <div id="hud" aria-live="polite">
       <div class="hud-chip" id="hud-scene">
-        <span class="hud-label">Scene</span>
+        <span class="hud-label" id="hud-scene-label">Scene · Classic</span>
         <span class="hud-value" id="hud-scene-name">Lantern Lane</span>
       </div>
       <div class="hud-chip hud-found" id="hud-found-chip">
@@ -42,8 +42,16 @@
         <span class="hud-value" id="hud-score">0</span>
       </div>
       <div class="hud-chip">
-        <span class="hud-label">Time</span>
+        <span class="hud-label" id="hud-time-label">Time</span>
         <span class="hud-value" id="hud-time">0:00</span>
+      </div>
+      <div class="hud-chip" id="hud-combo-chip">
+        <span class="hud-label">Combo</span>
+        <span class="hud-value" id="hud-combo">×1</span>
+      </div>
+      <div class="hud-chip">
+        <span class="hud-label">Accuracy</span>
+        <span class="hud-value" id="hud-accuracy">100%</span>
       </div>
       <div class="hud-chip">
         <span class="hud-label">Hints</span>
@@ -53,6 +61,7 @@
 
     <nav id="controls">
       <button id="btn-hint" type="button" title="Reveal a hint (H)">Hint</button>
+      <button id="btn-zoom" type="button" title="Magnifier lens (Z)" aria-pressed="false">Zoom</button>
       <button id="btn-pause" type="button" title="Pause (P)">Pause</button>
       <button id="btn-sound" type="button" title="Sound on/off (M)">Sound: On</button>
       <button id="btn-restart" type="button" title="Restart this scene (R)">Restart</button>
@@ -67,19 +76,20 @@
     <section id="overlay-title" class="overlay">
       <div class="card card-wide">
         <h2 class="game-title">Twin Lanterns</h2>
-        <p class="game-subtitle">A spot-the-difference hunt in three lamplit scenes</p>
+        <p class="game-subtitle" id="title-subtitle">A spot-the-difference hunt in six lamplit scenes</p>
         <p class="howto">
           Two pictures hang side by side, alike in every brushstroke but a few.
-          Click each difference you find — in either picture — and a ring will mark it in both.
-          Wrong clicks cost points, hints are few, and the clock is always ticking.
+          Click each difference in either picture and a ring marks it in both.
+          Chain finds for combo points — wrong clicks cost you.
         </p>
+        <div id="difficulty-select" role="group" aria-label="Choose a difficulty"></div>
         <div id="level-select" role="group" aria-label="Choose a scene"></div>
         <div class="card-actions">
-          <button id="btn-play-all" type="button" class="primary">Play all three scenes</button>
+          <button id="btn-play-all" type="button" class="primary">Play all 6 scenes</button>
         </div>
         <p class="keys-line">
-          Mouse: click a difference &nbsp;·&nbsp; Arrows / WASD: move the crosshair &nbsp;·&nbsp;
-          Enter: mark &nbsp;·&nbsp; H: hint &nbsp;·&nbsp; P: pause &nbsp;·&nbsp; M: mute
+          Mouse: click a difference &nbsp;·&nbsp; Arrows / WASD + Enter: crosshair &nbsp;·&nbsp;
+          H: hint &nbsp;·&nbsp; Z: magnifier &nbsp;·&nbsp; P: pause &nbsp;·&nbsp; M: mute
         </p>
       </div>
     </section>
@@ -100,11 +110,13 @@
       <div class="card">
         <h2 id="level-done-title">Scene complete!</h2>
         <div id="level-stars" class="stars" aria-label="Star rating"></div>
-        <dl class="stat-grid">
+        <dl class="stat-grid six">
           <div><dt>Time</dt><dd id="level-stat-time">0:00</dd></div>
+          <div><dt>Accuracy</dt><dd id="level-stat-accuracy">100%</dd></div>
           <div><dt>Mistakes</dt><dd id="level-stat-mistakes">0</dd></div>
           <div><dt>Time bonus</dt><dd id="level-stat-bonus">+0</dd></div>
           <div><dt>Score</dt><dd id="level-stat-score">0</dd></div>
+          <div><dt>Best time</dt><dd id="level-stat-best">—</dd></div>
         </dl>
         <div class="card-actions">
           <button id="btn-next-level" type="button" class="primary">Next scene</button>
@@ -116,12 +128,15 @@
     <section id="overlay-win" class="overlay hidden">
       <div class="card card-wide">
         <h2 class="game-title small">Every lantern lit!</h2>
-        <p class="game-subtitle">You found every difference in all three scenes.</p>
+        <p class="game-subtitle" id="win-subtitle">You found every difference in all six scenes.</p>
         <div id="win-stars" class="stars big" aria-label="Overall star rating"></div>
-        <dl class="stat-grid">
+        <div id="win-breakdown" aria-label="Per-scene results"></div>
+        <dl class="stat-grid six">
           <div><dt>Total score</dt><dd id="win-stat-score">0</dd></div>
           <div><dt>Total time</dt><dd id="win-stat-time">0:00</dd></div>
-          <div><dt>Mistakes</dt><dd id="win-stat-mistakes">0</dd></div>
+          <div><dt>Accuracy</dt><dd id="win-stat-accuracy">100%</dd></div>
+          <div><dt>Best combo</dt><dd id="win-stat-combo">×1</dd></div>
+          <div><dt>Difficulty</dt><dd id="win-stat-difficulty">Classic</dd></div>
           <div><dt>Hints used</dt><dd id="win-stat-hints">0</dd></div>
         </dl>
         <div class="card-actions">
@@ -141,6 +156,9 @@
 <script src="src/rng.js"></script>
 <script src="src/paint.js"></script>
 <script src="src/scenes.js"></script>
+<script src="src/scene-harbour.js"></script>
+<script src="src/scene-cabin.js"></script>
+<script src="src/scene-station.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/game.js"></script>
 </body>

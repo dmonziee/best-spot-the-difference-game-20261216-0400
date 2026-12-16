@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/dmonziee/best-spot-the-difference-game-20261216-0400/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
 [![reward](https://make.fun/badge/best-spot-the-difference-game-20261216-0400/dmonziee/best-spot-the-difference-game-20261216-0400/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261216-0400?utm_source=github&utm_medium=readme&utm_campaign=best-spot-the-difference-game-20261216-0400)
 
-A spot-the-difference hunt in three lamplit scenes, painted entirely with
+A spot-the-difference hunt in six lamplit scenes, painted entirely with
 canvas vector drawing and played offline in a desktop browser. Two pictures
 hang side by side, alike in every brushstroke but a few: click each difference
 you find — in either picture — and a golden ring marks it in both.
@@ -17,6 +17,12 @@ you find — in either picture — and a golden ring marks it in both.
    lamps and a cat asleep on the rug.
 3. **Koi Pond Garden** — maple shade, a red arched bridge, a stone lantern,
    a frog on its lily pad and koi gliding under the surface.
+4. **Harbour at Dawn** — first light over the fishing fleet: a striped
+   lighthouse sweeping its beam, bobbing boats, gulls and a harbour cat.
+5. **Snowy Cabin** — aurora ribbons over a lamplit log cabin, a snowman, a
+   sled, an owl and a fish under the pond ice.
+6. **Night Train Station** — the Moonvale express is boarding tonight: steam,
+   a station clock, departure board, suitcases and a cat.
 
 Each scene hides **10 differences**: colours that changed, objects that
 vanished or appeared, clocks that jumped, a sign that lost a letter, a cake
@@ -26,17 +32,28 @@ planted differences ever disagree.
 
 ## How to play
 
+Pick a difficulty on the title screen — **Casual** (7 differences, 5 hints,
+gentle penalties), **Classic** (10 differences, 3 hints) or **Expert**
+(10 differences, 1 hint, steeper penalties, score ×1.5 and a 3:00 bonus
+countdown) — then play all six scenes or jump into one from its card, each
+with a live painted preview, stars earned and your best time.
+
 - **Mouse:** click a difference in either panel. A ring marks it in both,
-  sparkles burst, and the counter ticks down. Wrong clicks cost 25 points and
+  sparkles burst, and the counter ticks down. Wrong clicks cost points and
   shake the frame.
 - **Keyboard:** arrows or WASD steer a crosshair between the panels,
-  Enter/Space marks, **H** spends a hint, **P**/Esc pauses, **M** mutes,
-  **R** restarts the scene. Hold Shift to move the crosshair faster.
-- **Hints:** three per scene. A hint rings one hiding place in teal for a few
-  seconds and costs 50 points.
-- **Scoring:** 100 points per find, plus a streak bonus for finds in a row,
-  plus a time bonus for finishing under par. Each scene earns up to three
-  stars; finish all three for the full nine.
+  Enter/Space marks, **H** spends a hint, **Z** toggles the magnifier,
+  **P**/Esc pauses, **M** mutes, **R** restarts the scene. Hold Shift to
+  move the crosshair faster.
+- **Magnifier:** a circular 2× lens follows the mouse for close inspection;
+  clicks still mark differences normally.
+- **Hints:** a hint rings one hiding place in teal for a few seconds and
+  costs points.
+- **Scoring:** 100 points per find, multiplied by your combo (chain finds
+  without a mistake to raise it up to ×5), plus a time bonus for finishing
+  under par. Accuracy is tracked live. Each scene earns up to three stars;
+  finish all six for the full eighteen, with a per-scene breakdown, best
+  combo and best-time records kept between visits.
 
 Sound is synthesized live with WebAudio — chimes, a soft mistake buzz, a
 little fanfare and a quiet evening pad underneath. No audio files, no images,
@@ -63,9 +80,12 @@ Deterministic screenshot states are built in: `?shot=cover`, `?shot=title`,
 - `game/css/style.css` — page chrome and cards.
 - `game/src/rng.js` — seeded randomness, so both panels always match.
 - `game/src/paint.js` — canvas painting primitives (lanterns, cats, koi…).
-- `game/src/scenes.js` — the three scene painters and their differences.
+- `game/src/scenes.js` — the first three scene painters and their differences.
+- `game/src/scene-harbour.js`, `scene-cabin.js`, `scene-station.js` — scenes
+  four to six, same painter contract.
 - `game/src/audio.js` — WebAudio-synthesized sound.
-- `game/src/game.js` — game state, input, markers, scoring, screenshot modes.
+- `game/src/game.js` — game state, difficulties, combo scoring, magnifier,
+  input, markers, screenshot modes.
 - `screenshots/` — real renders of the game, cover first.
 
 ## License
