@@ -39,8 +39,10 @@ planted differences ever disagree.
 Pick a difficulty on the title screen — **Casual** (7 differences, 5 hints,
 gentle penalties), **Classic** (10 differences, 3 hints) or **Expert**
 (10 differences, 1 hint, steeper penalties, score ×1.5 and a 3:00 bonus
-countdown) — and a mode: **Journey** follows Lumi's story and journey map, or
-**Race Nox** adds a rival who finds differences on a timer. Play all six
+countdown) — and a mode: **Journey** follows Lumi's story and journey map,
+**Race Nox** adds a rival who finds differences on a timer, or **Versus 2P**
+pits two players on one screen (P1 mouse/WASD+F, P2 arrows+Enter; most
+finds wins, then rematch). Play all six
 scenes or jump into one from its card, each with a live painted preview,
 stars earned and your best time.
 
@@ -51,7 +53,7 @@ stars earned and your best time.
   Enter/Space marks, **B** toggles Blink Compare, **H** spends a hint,
   **Z** toggles the magnifier, **L** opens the album on the title screen,
   **P**/Esc pauses, **M** mutes, **R** restarts the scene. Hold Shift to
-  move the crosshair faster.
+  move faster. **How to play** on the title screen recaps the rules.
 - **Blink Compare:** the original smoothly ghosts over its twin so changed
   details pop, while markers and the counter stay readable.
 - **Race Nox:** Nox's progress bar fills as the rival finds differences.
@@ -62,6 +64,8 @@ stars earned and your best time.
   tracker, plus **10 badges** to earn along the way.
 - **Accessibility:** diamond markers, high contrast and larger text toggles
   on the title screen.
+- **Lifetime stats & sharing:** finds, accuracy, time, scenes and versus
+  wins persist (**How to play**); **Share result** copies your win summary.
 - **Magnifier:** a circular 2× lens follows the mouse for close inspection;
   clicks still mark differences normally.
 - **Hints:** a hint rings one hiding place in teal for a few seconds and

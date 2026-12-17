@@ -1,6 +1,11 @@
 // Painting primitives (592x444 panel space, shared by both panels).
 'use strict';
 
+// Shared palette.
+const WOOD = '#7a4a21', CREAM = '#f7ead0', AMBER = '#ffb84d', PINK = '#ff8fa3',
+  RED = '#c94f4f', RUBY = '#c0392b', GOLD = '#ffd166', TAN = '#8a5a33',
+  BARK = '#5d3a22', UMBER = '#4a2f22', TEAL = '#3fb8a6', OCHRE = '#d97e26';
+
 function gradStops(g, stops) {
   for (const [at, colour] of stops) g.addColorStop(at, colour);
   return g;
@@ -42,6 +47,12 @@ const fillCircle = (ctx, x, y, r, colour) =>
   fillPath(ctx, colour, () => ctx.arc(x, y, r, 0, TAU));
 const fillEllipse = (ctx, x, y, rx, ry, colour, rotation) =>
   fillPath(ctx, colour, () => ctx.ellipse(x, y, rx, ry, rotation || 0, 0, TAU));
+const fillRect = (ctx, x, y, w, h, colour) => {
+  ctx.fillStyle = colour; ctx.fillRect(x, y, w, h);
+};
+// Rect filled with a vertical gradient spanning its height.
+const gradRect = (ctx, x, y, w, h, stops) =>
+  fillRect(ctx, x, y, w, h, vGrad(ctx, y, y + h, stops));
 
 // Filled polygon from flat [x, y, x, y, …] points.
 function fillPoly(ctx, points, colour) {
@@ -62,28 +73,51 @@ function strokeLine(ctx, x0, y0, x1, y1, width, colour) {
   ctx.stroke();
 }
 
+// Stroked path built by a callback (lineCap left as the caller set it).
+function strokePath(ctx, colour, width, path) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.beginPath(); path(); ctx.stroke();
+}
+const quadStroke = (ctx, x0, y0, cx, cy, x1, y1, colour, width) =>
+  strokePath(ctx, colour, width, () => {
+    ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1);
+  });
+const arcStroke = (ctx, x, y, r, a0, a1, colour, width) =>
+  strokePath(ctx, colour, width, () => ctx.arc(x, y, r, a0, a1));
+// Open polyline from flat [x, y, x, y, …] points.
+function strokeSegs(ctx, points, colour, width) {
+  strokePath(ctx, colour, width, () => {
+    ctx.moveTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+  });
+}
+function withAlpha(ctx, alpha, draw) {
+  ctx.save(); ctx.globalAlpha = alpha; draw(); ctx.restore();
+}
+function textAt(ctx, text, x, y, font, colour, align) {
+  ctx.fillStyle = colour;
+  ctx.font = font;
+  ctx.textAlign = align || 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+}
+// Difference rows [x, y, r, label] → objects the game reads.
+const diffList = (rows) => rows.map(([x, y, r, label]) => ({ x, y, r, label }));
+
 function glowWash(ctx, x, y, r, colour, alpha) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = rGrad(ctx, x, y, 0, r, [[0, colour], [1, 'rgba(255,190,90,0)']]);
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, TAU);
-  ctx.fill();
-  ctx.restore();
+  withAlpha(ctx, alpha, () => fillCircle(ctx, x, y, r,
+    rGrad(ctx, x, y, 0, r, [[0, colour], [1, 'rgba(255,190,90,0)']])));
 }
 
 function drawSparkle(ctx, x, y, r, colour, alpha = 1) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.moveTo(x, y - r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.quadraticCurveTo(x, y, x, y + r);
-  ctx.quadraticCurveTo(x, y, x - r, y);
-  ctx.quadraticCurveTo(x, y, x, y - r);
-  ctx.fill();
-  ctx.restore();
+  withAlpha(ctx, alpha, () => fillPath(ctx, colour, () => {
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y);
+    ctx.quadraticCurveTo(x, y, x, y - r);
+  }));
 }
 
 function drawPaperLantern(ctx, x, y, r, body, rib, sway) {
@@ -92,41 +126,33 @@ function drawPaperLantern(ctx, x, y, r, body, rib, sway) {
   ctx.rotate(sway || 0);
   glowWash(ctx, 0, r * 1.15, r * 3.1, '#ffbe5a', 0.34);
   strokeLine(ctx, 0, -r * 0.55, 0, 0, 2, '#5a4028');
-  fillRoundRect(ctx, -r * 0.42, -2, r * 0.84, r * 0.34, 2, '#7a4a21');
+  fillRoundRect(ctx, -r * 0.42, -2, r * 0.84, r * 0.34, 2, WOOD);
   const cy = r * 1.12;
-  ctx.fillStyle = rGrad(ctx, -r * 0.3, cy - r * 0.35, r * 0.15, r * 1.25,
-    [[0, '#fff3d0'], [0.45, body], [1, rib]]);
-  ctx.beginPath();
-  ctx.ellipse(0, cy, r * 0.92, r * 1.02, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = rib;
-  ctx.lineWidth = Math.max(1, r * 0.07);
+  fillEllipse(ctx, 0, cy, r * 0.92, r * 1.02,
+    rGrad(ctx, -r * 0.3, cy - r * 0.35, r * 0.15, r * 1.25,
+      [[0, '#fff3d0'], [0.45, body], [1, rib]]));
+  const ribWidth = Math.max(1, r * 0.07);
   for (const k of [-0.62, -0.3, 0, 0.3, 0.62]) {
-    ctx.beginPath();
-    ctx.ellipse(0, cy, Math.abs(k) * r * 0.92 + 0.6, r * 1.02, 0, 0, Math.PI * 2);
-    ctx.globalAlpha = 0.55;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    withAlpha(ctx, 0.55, () => strokePath(ctx, rib, ribWidth, () =>
+      ctx.ellipse(0, cy, Math.abs(k) * r * 0.92 + 0.6, r * 1.02, 0, 0, TAU)));
   }
   for (const k of [-0.55, 0, 0.55]) {
-    ctx.beginPath();
-    ctx.ellipse(0, cy + k * r * 0.95, r * 0.92 * Math.sqrt(1 - k * k * 0.8), r * 0.2, 0, 0, Math.PI);
-    ctx.globalAlpha = 0.4;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    withAlpha(ctx, 0.4, () => strokePath(ctx, rib, ribWidth, () =>
+      ctx.ellipse(0, cy + k * r * 0.95,
+        r * 0.92 * Math.sqrt(1 - k * k * 0.8), r * 0.2, 0, 0, Math.PI)));
   }
-  fillRoundRect(ctx, -r * 0.38, cy + r * 0.98, r * 0.76, r * 0.3, 2, '#7a4a21');
-  strokeLine(ctx, 0, cy + r * 1.28, 0, cy + r * 1.72, Math.max(2, r * 0.16), '#c0392b');
+  fillRoundRect(ctx, -r * 0.38, cy + r * 0.98, r * 0.76, r * 0.3, 2, WOOD);
+  strokeLine(ctx, 0, cy + r * 1.28, 0, cy + r * 1.72, Math.max(2, r * 0.16), RUBY);
   ctx.restore();
 }
 
+// Sagging string between two points (matches quadPoint's curve).
+const stringCurve = (ctx, x0, y0, x1, y1, sag, colour, width) =>
+  quadStroke(ctx, x0, y0, (x0 + x1) / 2, Math.max(y0, y1) + sag * 2,
+    x1, y1, colour, width);
+
 function drawBulbString(ctx, x0, y0, x1, y1, sag, count, colours, t, phase) {
-  ctx.strokeStyle = 'rgba(30,22,48,0.85)';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(x0, y0);
-  ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + sag * 2, x1, y1);
-  ctx.stroke();
+  stringCurve(ctx, x0, y0, x1, y1, sag, 'rgba(30,22,48,0.85)', 1.8);
   for (let i = 0; i < count; i++) {
     const { x: bx, y: by } = quadPoint(x0, y0, x1, y1, sag, (i + 0.5) / count);
     const twinkle = 0.82 + 0.18 * Math.sin(t * 2.4 + phase + i * 1.7);
@@ -139,30 +165,19 @@ function drawBulbString(ctx, x0, y0, x1, y1, sag, count, colours, t, phase) {
 
 function drawWindow(ctx, x, y, w, h, lit, frameColour) {
   fillRoundRect(ctx, x - 3, y - 3, w + 6, h + 6, 3, frameColour);
-  ctx.fillStyle = vGrad(ctx, y, y + h, lit
+  gradRect(ctx, x, y, w, h, lit
     ? [[0, '#ffe9b0'], [0.6, '#ffc46e'], [1, '#f09a3e']]
     : [[0, '#2c3560'], [1, '#1d2347']]);
-  ctx.fillRect(x, y, w, h);
   if (lit) {
     glowWash(ctx, x + w / 2, y + h / 2, w * 1.15, '#ffbe5a', 0.3);
   } else {
-    ctx.fillStyle = 'rgba(190,205,255,0.16)';
-    ctx.beginPath();
-    ctx.moveTo(x + 3, y + h);
-    ctx.lineTo(x + w * 0.55, y);
-    ctx.lineTo(x + w * 0.8, y);
-    ctx.lineTo(x + w * 0.3, y + h);
-    ctx.closePath();
-    ctx.fill();
+    fillPoly(ctx, [x + 3, y + h, x + w * 0.55, y, x + w * 0.8, y,
+      x + w * 0.3, y + h], 'rgba(190,205,255,0.16)');
   }
-  ctx.strokeStyle = frameColour;
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.moveTo(x + w / 2, y);
-  ctx.lineTo(x + w / 2, y + h);
-  ctx.moveTo(x, y + h / 2);
-  ctx.lineTo(x + w, y + h / 2);
-  ctx.stroke();
+  strokePath(ctx, frameColour, 2.4, () => {
+    ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h);
+    ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2);
+  });
   fillRoundRect(ctx, x - 5, y + h + 3, w + 10, 5, 2, frameColour);
 }
 
@@ -191,25 +206,19 @@ function drawSittingCat(ctx, x, y, s, fur, shade, tailUp) {
   fillEllipse(ctx, 11, 1.5, 5, 2.6, shade);
   fillEllipse(ctx, 18, 1.5, 5, 2.6, shade);
   fillCircle(ctx, 8, -42, 11.5, fur);
-  ctx.fillStyle = fur;
-  ctx.beginPath();
-  ctx.moveTo(-1, -49); ctx.lineTo(1, -60); ctx.lineTo(7, -51); ctx.closePath();
-  ctx.moveTo(11, -52); ctx.lineTo(17, -61); ctx.lineTo(19, -49); ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#e8a0a8';
-  ctx.beginPath();
-  ctx.moveTo(1.6, -51); ctx.lineTo(2.6, -57); ctx.lineTo(5.6, -51.6); ctx.closePath();
-  ctx.moveTo(13.4, -52.4); ctx.lineTo(16.6, -58); ctx.lineTo(17.6, -51); ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#3a2c22';
-  ctx.lineWidth = 1.7;
-  ctx.beginPath();
-  ctx.arc(3.5, -42, 2.6, Math.PI * 0.15, Math.PI * 0.85);
-  ctx.arc(13.5, -42, 2.6, Math.PI * 0.15, Math.PI * 0.85);
-  ctx.stroke();
+  fillPath(ctx, fur, () => {
+    ctx.moveTo(-1, -49); ctx.lineTo(1, -60); ctx.lineTo(7, -51); ctx.closePath();
+    ctx.moveTo(11, -52); ctx.lineTo(17, -61); ctx.lineTo(19, -49); ctx.closePath();
+  });
+  fillPath(ctx, '#e8a0a8', () => {
+    ctx.moveTo(1.6, -51); ctx.lineTo(2.6, -57); ctx.lineTo(5.6, -51.6); ctx.closePath();
+    ctx.moveTo(13.4, -52.4); ctx.lineTo(16.6, -58); ctx.lineTo(17.6, -51); ctx.closePath();
+  });
+  strokePath(ctx, '#3a2c22', 1.7, () => {
+    ctx.arc(3.5, -42, 2.6, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.arc(13.5, -42, 2.6, Math.PI * 0.15, Math.PI * 0.85);
+  });
   fillEllipse(ctx, 8.5, -37.5, 1.7, 1.2, '#d97b8c');
-  ctx.lineWidth = 0.9;
-  ctx.strokeStyle = 'rgba(58,44,34,0.65)';
   for (const dy of [-1.6, 0.6]) {
     strokeLine(ctx, 13, -37 + dy, 23, -38.4 + dy * 1.6, 0.9, 'rgba(58,44,34,0.65)');
     strokeLine(ctx, 4, -37 + dy, -6, -38.4 + dy * 1.6, 0.9, 'rgba(58,44,34,0.65)');
@@ -221,24 +230,14 @@ function drawBird(ctx, x, y, s, body, belly, wing) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
-  ctx.fillStyle = wing;
-  ctx.beginPath();
-  ctx.moveTo(-8, -6);
-  ctx.lineTo(-20, 2);
-  ctx.lineTo(-17, 6);
-  ctx.lineTo(-6, 0);
-  ctx.closePath();
-  ctx.fill();
+  fillPoly(ctx, [-8, -6, -20, 2, -17, 6, -6, 0], wing);
   fillEllipse(ctx, 0, -7, 11, 8.5, body, -0.35);
   fillEllipse(ctx, 3.5, -4.5, 7, 5.5, belly, -0.35);
   fillEllipse(ctx, -1, -8, 7.5, 4.6, wing, -0.5);
   fillCircle(ctx, 9, -13, 6, body);
-  ctx.fillStyle = '#e8a13c';
-  ctx.beginPath();
-  ctx.moveTo(14, -14.5); ctx.lineTo(20, -12.4); ctx.lineTo(14, -10.6); ctx.closePath();
-  ctx.fill();
+  fillPoly(ctx, [14, -14.5, 20, -12.4, 14, -10.6], '#e8a13c');
   fillCircle(ctx, 10.6, -14.4, 1.5, '#26203a');
-  fillCircle(ctx, 11.1, -14.9, 0.55, '#ffffff');
+  fillCircle(ctx, 11.1, -14.9, 0.55, '#fff');
   strokeLine(ctx, 0, 0.5, 0, 5, 1.5, '#8a6a3b');
   strokeLine(ctx, 5, 0.5, 5, 5, 1.5, '#8a6a3b');
   ctx.restore();
@@ -272,21 +271,17 @@ function drawJar(ctx, x, y, w, h, fill, lidColour) {
 
 function drawLoaf(ctx, x, y, w, crust, slash) {
   const h = w * 0.52;
-  ctx.fillStyle = vGrad(ctx, y - h, y, [[0, crust], [1, slash]]);
-  ctx.beginPath();
-  ctx.moveTo(x - w / 2, y);
-  ctx.quadraticCurveTo(x - w / 2, y - h, x, y - h);
-  ctx.quadraticCurveTo(x + w / 2, y - h, x + w / 2, y);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,240,210,0.85)';
-  ctx.lineWidth = Math.max(1.6, w * 0.045);
+  fillPath(ctx, vGrad(ctx, y - h, y, [[0, crust], [1, slash]]), () => {
+    ctx.moveTo(x - w / 2, y);
+    ctx.quadraticCurveTo(x - w / 2, y - h, x, y - h);
+    ctx.quadraticCurveTo(x + w / 2, y - h, x + w / 2, y);
+    ctx.closePath();
+  });
   ctx.lineCap = 'round';
   for (const k of [-0.26, 0, 0.26]) {
-    ctx.beginPath();
-    ctx.moveTo(x + k * w - w * 0.07, y - h * 0.82);
-    ctx.quadraticCurveTo(x + k * w, y - h * 0.68, x + k * w + w * 0.07, y - h * 0.8);
-    ctx.stroke();
+    quadStroke(ctx, x + k * w - w * 0.07, y - h * 0.82,
+      x + k * w, y - h * 0.68, x + k * w + w * 0.07, y - h * 0.8,
+      'rgba(255,240,210,0.85)', Math.max(1.6, w * 0.045));
   }
 }
 
@@ -296,30 +291,26 @@ function drawKoi(ctx, x, y, s, angle, body, patch, swim) {
   ctx.rotate(angle);
   ctx.scale(s, s);
   const sweep = Math.sin(swim) * 7;
-  ctx.fillStyle = patch;
-  ctx.globalAlpha = 0.75;
-  ctx.beginPath();
-  ctx.moveTo(-24, 0);
-  ctx.quadraticCurveTo(-40, -11 + sweep, -46, -15 + sweep);
-  ctx.quadraticCurveTo(-40, sweep * 0.6, -46, 15 + sweep);
-  ctx.quadraticCurveTo(-40, 11 + sweep, -24, 0);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.moveTo(30, 0);
-  ctx.quadraticCurveTo(14, -11, -8, -9.5);
-  ctx.quadraticCurveTo(-26, -7, -28, 0);
-  ctx.quadraticCurveTo(-26, 7, -8, 9.5);
-  ctx.quadraticCurveTo(14, 11, 30, 0);
-  ctx.fill();
+  withAlpha(ctx, 0.75, () => fillPath(ctx, patch, () => {
+    ctx.moveTo(-24, 0);
+    ctx.quadraticCurveTo(-40, -11 + sweep, -46, -15 + sweep);
+    ctx.quadraticCurveTo(-40, sweep * 0.6, -46, 15 + sweep);
+    ctx.quadraticCurveTo(-40, 11 + sweep, -24, 0);
+  }));
+  fillPath(ctx, body, () => {
+    ctx.moveTo(30, 0);
+    ctx.quadraticCurveTo(14, -11, -8, -9.5);
+    ctx.quadraticCurveTo(-26, -7, -28, 0);
+    ctx.quadraticCurveTo(-26, 7, -8, 9.5);
+    ctx.quadraticCurveTo(14, 11, 30, 0);
+  });
   fillEllipse(ctx, 12, -2.5, 10, 6, patch, 0.25);
   fillEllipse(ctx, -9, 3, 8.5, 5.2, patch, -0.3);
   fillEllipse(ctx, -21, -2, 5, 3.6, patch, 0.2);
-  ctx.globalAlpha = 0.8;
-  fillEllipse(ctx, 13, -11.5, 8, 3.6, patch, -0.65);
-  fillEllipse(ctx, 13, 11.5, 8, 3.6, patch, 0.65);
-  ctx.globalAlpha = 1;
+  withAlpha(ctx, 0.8, () => {
+    fillEllipse(ctx, 13, -11.5, 8, 3.6, patch, -0.65);
+    fillEllipse(ctx, 13, 11.5, 8, 3.6, patch, 0.65);
+  });
   fillCircle(ctx, 23, -4.6, 1.9, '#26203a');
   fillCircle(ctx, 23, 4.6, 1.9, '#26203a');
   strokeLine(ctx, 29, -2.5, 36, -5.5, 1.1, 'rgba(60,50,60,0.7)');
@@ -328,12 +319,11 @@ function drawKoi(ctx, x, y, s, angle, body, patch, swim) {
 }
 
 function drawLilyPad(ctx, x, y, r, notchAngle, flower) {
-  ctx.fillStyle = vGrad(ctx, y - r, y + r, [[0, '#3f9e63'], [1, '#2b7a4b']]);
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.arc(x, y, r, notchAngle + 0.32, notchAngle + TAU - 0.32);
-  ctx.closePath();
-  ctx.fill();
+  fillPath(ctx, vGrad(ctx, y - r, y + r, [[0, '#3f9e63'], [1, '#2b7a4b']]), () => {
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, r, notchAngle + 0.32, notchAngle + TAU - 0.32);
+    ctx.closePath();
+  });
   for (let i = 0; i < 5; i++) {
     const a = notchAngle + 0.7 + i * ((TAU - 1.4) / 4);
     strokeLine(ctx, x, y, x + Math.cos(a) * r * 0.88, y + Math.sin(a) * r * 0.88, 1.2, 'rgba(20,70,40,0.45)');
@@ -344,15 +334,14 @@ function drawLilyPad(ctx, x, y, r, notchAngle, flower) {
       ctx.save();
       ctx.translate(x + r * 0.34, y - r * 0.3);
       ctx.rotate(k);
-      ctx.fillStyle = k === 0 ? '#ffb7d5' : '#ff93c4';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(-r * 0.2, -r * 0.42, 0, -r * 0.72);
-      ctx.quadraticCurveTo(r * 0.2, -r * 0.42, 0, 0);
-      ctx.fill();
+      fillPath(ctx, k === 0 ? '#ffb7d5' : '#ff93c4', () => {
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-r * 0.2, -r * 0.42, 0, -r * 0.72);
+        ctx.quadraticCurveTo(r * 0.2, -r * 0.42, 0, 0);
+      });
       ctx.restore();
     }
-    fillCircle(ctx, x + r * 0.34, y - r * 0.42, r * 0.13, '#ffd166');
+    fillCircle(ctx, x + r * 0.34, y - r * 0.42, r * 0.13, GOLD);
   }
 }
 
@@ -372,23 +361,17 @@ function drawStoneLantern(ctx, x, y, s, lit) {
   } else {
     fillRoundRect(ctx, -7.5, -67, 15, 17, 3, '#4a5468');
   }
-  ctx.fillStyle = '#7c8798';
-  ctx.beginPath();
-  ctx.moveTo(-24, -72);
-  ctx.quadraticCurveTo(0, -92, 24, -72);
-  ctx.quadraticCurveTo(0, -80, -24, -72);
-  ctx.fill();
+  fillPath(ctx, '#7c8798', () => {
+    ctx.moveTo(-24, -72);
+    ctx.quadraticCurveTo(0, -92, 24, -72);
+    ctx.quadraticCurveTo(0, -80, -24, -72);
+  });
   fillCircle(ctx, 0, -88, 5.5, '#8d97a5');
   ctx.restore();
 }
 
 function drawBunting(ctx, x0, y0, x1, y1, sag, colours, count) {
-  ctx.strokeStyle = 'rgba(60,44,34,0.8)';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(x0, y0);
-  ctx.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + sag * 2, x1, y1);
-  ctx.stroke();
+  stringCurve(ctx, x0, y0, x1, y1, sag, 'rgba(60,44,34,0.8)', 1.8);
   for (let i = 0; i < count; i++) {
     const a = quadPoint(x0, y0, x1, y1, sag, i / count);
     const b = quadPoint(x0, y0, x1, y1, sag, (i + 0.82) / count);
@@ -401,32 +384,24 @@ function drawHangingSign(ctx, x, y, w, h, text, board, ink) {
   strokeLine(ctx, x + 8, y - 16, x + 8, y, 2.2, '#4a3626');
   strokeLine(ctx, x + w - 8, y - 16, x + w - 8, y, 2.2, '#4a3626');
   fillRoundRect(ctx, x, y, w, h, 7, board);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 2;
-  roundRectPath(ctx, x + 4.5, y + 4.5, w - 9, h - 9, 5);
-  ctx.stroke();
-  ctx.fillStyle = ink;
-  ctx.font = '700 ' + Math.round(h * 0.44) + 'px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + w / 2, y + h / 2 + 1);
+  strokePath(ctx, ink, 2, () => roundRectPath(ctx, x + 4.5, y + 4.5, w - 9, h - 9, 5));
+  textAt(ctx, text, x + w / 2, y + h / 2 + 1,
+    '700 ' + Math.round(h * 0.44) + 'px Georgia, serif', ink);
 }
 
 function drawAwning(ctx, x, y, w, h, stripeA, stripeB, stripes) {
   const sw = w / stripes;
   for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = i % 2 === 0 ? stripeA : stripeB;
-    ctx.beginPath();
-    ctx.moveTo(x + i * sw, y + h);
-    ctx.lineTo(x + i * sw + sw * 0.16, y);
-    ctx.lineTo(x + (i + 1) * sw - sw * 0.16, y);
-    ctx.lineTo(x + (i + 1) * sw, y + h);
-    ctx.arc(x + (i + 0.5) * sw, y + h, sw / 2, 0, Math.PI, false);
-    ctx.closePath();
-    ctx.fill();
+    fillPath(ctx, i % 2 === 0 ? stripeA : stripeB, () => {
+      ctx.moveTo(x + i * sw, y + h);
+      ctx.lineTo(x + i * sw + sw * 0.16, y);
+      ctx.lineTo(x + (i + 1) * sw - sw * 0.16, y);
+      ctx.lineTo(x + (i + 1) * sw, y + h);
+      ctx.arc(x + (i + 0.5) * sw, y + h, sw / 2, 0, Math.PI, false);
+      ctx.closePath();
+    });
   }
-  ctx.fillStyle = 'rgba(60,30,20,0.18)';
-  ctx.fillRect(x, y + h - 3, w, 3);
+  fillRect(ctx, x, y + h - 3, w, 3, 'rgba(60,30,20,0.18)');
 }
 
 function drawPottedPlant(ctx, x, y, s, leaf, bloom) {
@@ -447,20 +422,13 @@ function drawPottedPlant(ctx, x, y, s, leaf, bloom) {
       const bx = randRange(rng, -17, 17);
       const by = randRange(rng, -38, -22);
       for (let p = 0; p < 5; p++) {
-        const a = (p / 5) * Math.PI * 2;
+        const a = (p / 5) * TAU;
         fillCircle(ctx, bx + Math.cos(a) * 3.4, by + Math.sin(a) * 3.4, 3.1, bloom);
       }
-      fillCircle(ctx, bx, by, 2.2, '#ffd166');
+      fillCircle(ctx, bx, by, 2.2, GOLD);
     }
   }
-  ctx.fillStyle = '#b45a32';
-  ctx.beginPath();
-  ctx.moveTo(-14, -14);
-  ctx.lineTo(14, -14);
-  ctx.lineTo(10.5, 4);
-  ctx.lineTo(-10.5, 4);
-  ctx.closePath();
-  ctx.fill();
+  fillPoly(ctx, [-14, -14, 14, -14, 10.5, 4, -10.5, 4], '#b45a32');
   fillRoundRect(ctx, -15.5, -19, 31, 7, 2.5, '#c96a3e');
   fillEllipse(ctx, 0, -15.5, 12.5, 2.6, '#4a3120');
   ctx.restore();
@@ -481,24 +449,17 @@ function drawSmoke(ctx, x, y, t, seed) {
     const px = x + Math.sin(life * 5 + i) * 6 + life * 26;
     const py = y - life * 64;
     const pr = 4 + life * 13;
-    ctx.save();
-    ctx.globalAlpha = 0.34 * (1 - life);
-    fillCircle(ctx, px, py, pr, '#d9d4e8');
-    ctx.restore();
+    withAlpha(ctx, 0.34 * (1 - life), () => fillCircle(ctx, px, py, pr, '#d9d4e8'));
   }
 }
 
 function drawGrassTuft(ctx, x, y, s, colour, seed) {
   const rng = makeRng(seed);
-  ctx.strokeStyle = colour;
   ctx.lineCap = 'round';
   for (let i = 0; i < 7; i++) {
     const lean = randRange(rng, -7, 7) * s;
     const height = randRange(rng, 11, 20) * s;
-    ctx.lineWidth = 2 * s;
-    ctx.beginPath();
-    ctx.moveTo(x + randRange(rng, -4, 4) * s, y);
-    ctx.quadraticCurveTo(x + lean * 0.4, y - height * 0.6, x + lean, y - height);
-    ctx.stroke();
+    quadStroke(ctx, x + randRange(rng, -4, 4) * s, y,
+      x + lean * 0.4, y - height * 0.6, x + lean, y - height, colour, 2 * s);
   }
 }

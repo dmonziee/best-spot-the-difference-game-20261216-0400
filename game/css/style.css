@@ -136,3 +136,9 @@ body.big .keys-line{font-size:13px}
 .card h2,.game-title{font-size:24px}.stat-grid{grid-template-columns:repeat(2,1fr)}
 .win-row{grid-template-columns:1fr 70px 48px;padding:3px 8px}.win-row span:last-child{display:none}#brand-text p{display:none}
 #race-bar-wrap{flex:1}.race-track{flex:1;width:auto}}
+#brand-lantern{animation:sway 3s ease-in-out infinite;transform-origin:50% 0}
+@keyframes sway{50%{transform:rotate(7deg)}}
+.level-card:hover{box-shadow:0 0 18px #ffb84d66;border-color:#ffd166}
+.hud-p1{border-color:#ffb84d}.hud-p1 .hud-value{color:#ffd166}
+.hud-p2{border-color:#ff7eb6}#hud-combo-chip.hud-p2 .hud-value{color:#ff9ec7}
+.how-list{text-align:left;font-size:13px;line-height:1.5;margin:0 0 12px 20px}

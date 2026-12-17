@@ -59,27 +59,26 @@ return RIVAL_NAME+': '+lines[i];
 function drawGuide(ctx,x,y,s,mood){
 if(!ctx)return;
 const c=ctx,u=(s||100)/100,m=mood,ink='#263238';
-const C=(a,b,r,f)=>{c.beginPath();c.arc(a,b,r,0,7);c.fillStyle=f;c.fill();};
-const P=(p,f)=>{c.beginPath();p.forEach(([a,b],i)=>c[i?'lineTo':'moveTo'](a,b));c.closePath();c.fillStyle=f;c.fill();};
+const C=(a,b,r,f)=>fillCircle(c,a,b,r,f);
+const P=(p,f)=>fillPoly(c,p.flat(),f);
 const L=(a,b,d,e,w,f)=>{c.strokeStyle=f;c.lineWidth=w;c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke();};
 c.save();c.translate(x,y);c.scale(u,u);
 const gr=m=='happy'?44:m=='sleepy'?25:35;
 C(34,12,gr,'#ffc45629');C(34,12,gr*.62,'#ffc45638');
 [-1,1].forEach(d=>P([[8*d,-36],[20*d,-52],[22*d,-30]],'#e8873a'));
 C(0,-20,25,'#0f766e');C(0,-19,19,'#ffe8d2');
-c.strokeStyle=ink;c.lineWidth=2.2;
 [-7,7].forEach(e=>{
-if(m=='happy'){c.beginPath();c.arc(e,-19,3.4,3.5,6);c.stroke();}
+if(m=='happy')arcStroke(c,e,-19,3.4,3.5,6,ink,2.2);
 else if(m=='sleepy')L(e-3,-20,e+3,-20,2.2,ink);
 else C(e,-20,m=='wow'?3:2.4,ink);
 });
 if(m=='wow')C(0,-9,3.4,ink);
 else if(m=='sleepy')L(-3,-10,3,-10,2.2,ink);
-else{c.beginPath();c.arc(0,-13,6,.5,2.7);c.stroke();}
+else arcStroke(c,0,-13,6,.5,2.7,ink,2.2);
 P([[-14,-2],[14,-2],[23,46],[-23,46]],'#12808a');
-c.fillStyle='#f59e0b';c.fillRect(-15,-5,30,9);
+fillRect(c,-15,-5,30,9,'#f59e0b');
 L(14,12,30,2,7,'#0f766e');
-c.fillStyle='#8a5a2b';c.fillRect(25,0,18,4);c.fillRect(25,20,18,4);
+fillRect(c,25,0,18,4,'#8a5a2b');fillRect(c,25,20,18,4,'#8a5a2b');
 C(34,12,8,m=='sleepy'?'#fbbf24':'#ffd166');C(34,12,3.4,'#fff7d6');
 c.restore();
 }

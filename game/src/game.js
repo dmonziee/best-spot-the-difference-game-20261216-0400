@@ -18,6 +18,7 @@ const ctx = canvas.getContext('2d');
 const lensCanvas = document.createElement('canvas');
 lensCanvas.width = PANEL_W; lensCanvas.height = PANEL_H;
 
+const freshVs = () => ({ score: [0, 0], finds: [0, 0], owner: [] });
 const game = {
   mode: 'title', playMode: 'journey', blink: false, album: new Set(),
   rivalFound: 0, rivalTimer: 0, rivalNext: 12, raceWins: 0,
@@ -28,9 +29,11 @@ const game = {
   runStats: [], magnifier: false, sceneTime: 0, lastFrameAt: 0, shake: 0,
   mistakeMarks: [], hintRing: null, floaters: [], sparkles: [], confetti: [],
   hover: null, crosshair: { panel: 0, x: PANEL_W / 2, y: PANEL_H / 2, visible: false },
+  cross2: { panel: 1, x: PANEL_W / 2, y: PANEL_H / 2, visible: false }, rings: [], vs: freshVs(),
   stars: [], shotMode: null, frozenTime: null, daily: false, dailySet: null,
   dailyDate: null, dailyDone: new Set(), badges: new Set(), a11y: {},
 };
+const PCOL = ['#ffb84d', '#ff7eb6']; const isVs = () => game.playMode === 'versus';
 
 const els = {};
 document.querySelectorAll('[id]').forEach((el) => { els[el.id] = el; });
@@ -43,7 +46,7 @@ function formatTime(seconds) {
   return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
 }
 function currentScene() { return SCENES[game.sceneIndex]; }
-function diff() { return DIFFICULTIES[game.difficulty]; }
+function diff() { return DIFFICULTIES[isVs() ? 'classic' : game.difficulty]; }
 function activeIndices(scene) {
   if (game.dailySet && (!scene || scene === currentScene())) return game.dailySet;
   const all = (scene || currentScene()).differences.map((d, i) => i);
@@ -62,6 +65,14 @@ function bestKey(scene) { return scene.id + ':' + game.difficulty; }
 function setStatus(s) { html('status-line', s); }
 const lsGet = (k) => localStorage.getItem('twin-lanterns-' + k);
 const lsSet = (k, v) => localStorage.setItem('twin-lanterns-' + k, v);
+/* Lifetime stats. */
+const life = { f: 0, c: 0, t: 0, s: 0, v: 0 };
+function saveLife() {
+  if (!game.shotMode) try { lsSet('life', JSON.stringify(life)); } catch (e) {}
+}
+const bumpLife = (...ks) => {
+  if (!game.shotMode) { ks.forEach((k) => life[k]++); saveLife(); }
+};
 function loadPrefs() {
   game.stars = SCENES.map(() => 0);
   try {
@@ -79,11 +90,16 @@ function loadPrefs() {
       }
     }
     if (DIFFICULTIES[lsGet('difficulty')]) game.difficulty = lsGet('difficulty');
-    if (['race', 'journey'].includes(lsGet('mode'))) game.playMode = lsGet('mode');
+    if (['race', 'journey', 'versus'].includes(lsGet('mode'))) game.playMode = lsGet('mode');
+    if (isVs()) game.difficulty = 'classic';
     game.badges = new Set(arr('badges').filter((id) =>
       BADGES.some((b) => b[0] === id)));
     game.dailyDone = new Set(arr('dailyDone').filter((d) =>
       /^\d{4}-\d{2}-\d{2}$/.test(d)));
+    const savedLife = stored('life');
+    if (savedLife) for (const k of 'fctsv') {
+      if (Number.isFinite(savedLife[k]) && savedLife[k] >= 0) life[k] = savedLife[k];
+    }
     const a11y = stored('a11y');
     game.a11y = {};
     if (a11y && typeof a11y === 'object') {
@@ -223,19 +239,26 @@ function buildPills(id, items, current, cls, onPick) {
     els[id].appendChild(button);
   }
 }
-const playAllLabel = () => game.playMode === 'race'
-  ? `Race ${RIVAL_NAME} through ${SCENES.length} scenes`
-  : `Begin ${GUIDE_NAME}'s journey`;
+const playAllLabel = () => isVs() ? 'Versus — most finds wins'
+  : game.playMode === 'race' ? `Race ${RIVAL_NAME} through ${SCENES.length} scenes`
+    : `Begin ${GUIDE_NAME}'s journey`;
 function buildModeSelect() {
-  buildPills('mode-select', [
-    ['journey', 'Journey', 'story with ' + GUIDE_NAME],
-    ['race', 'Race ' + RIVAL_NAME, 'rival finds too'],
-  ], game.playMode, 'mode-btn', (key) => {
-    game.playMode = key;
-    savePrefs(); buildModeSelect(); updateHud();
-    txt('btn-play-all', playAllLabel());
-  });
+  buildPills('mode-select', [['journey', 'Journey', 'story with ' + GUIDE_NAME],
+    ['race', 'Race ' + RIVAL_NAME, 'rival finds too'], ['versus', 'Versus 2P', 'P1 vs P2']],
+    game.playMode, 'mode-btn', (key) => {
+      game.playMode = key;
+      if (isVs()) { game.difficulty = 'classic'; buildDifficultySelect(); }
+      savePrefs(); buildModeSelect(); buildLevelSelect(); updateHud(); txt('btn-play-all', playAllLabel());
+    });
 }
+function openHow() {
+  txt('life-stats', `Lifetime: ${life.f} found · ` +
+    `${accuracyPct(life.f, Math.max(0, life.c - life.f))}% accuracy ` +
+    `(${life.c} clicks) · ${formatTime(life.t)} played · ` +
+    `${life.s} scenes · ${life.v} versus wins`);
+  show('overlay-how');
+}
+function closeHow() { els['overlay-how'].classList.add('hidden'); try { lsSet('seen-how', '1'); } catch (err) {} }
 function openAlbum() { renderAlbum(game.album, SCENES); show('overlay-album'); }
 function closeAlbum() { els['overlay-album'].classList.add('hidden'); }
 function toggleBlink() {
@@ -259,11 +282,10 @@ function startScene(index) {
   Object.assign(game, { sceneIndex: index, found: new Set(),
     foundAt: new Map(), elapsed: 0, mistakes: 0, hintsLeft: diff().hints,
     streak: 0, lastCombo: 1, shake: 0, mistakeMarks: [], hintRing: null,
-    floaters: [], sparkles: [], confetti: [], hover: null, magnifier: false,
-    blink: false, rivalFound: 0, rivalTimer: 0,
-    rivalNext: raceInterval(game.difficulty, index),
-    scoreAtSceneStart: game.score });
-  game.crosshair.visible = false;
+    floaters: [], sparkles: [], confetti: [], rings: [], hover: null,
+    magnifier: false, blink: false, rivalFound: 0, rivalTimer: 0,
+    rivalNext: raceInterval(game.difficulty, index), scoreAtSceneStart: game.score, vs: freshVs() });
+  game.crosshair.visible = game.cross2.visible = isVs();
   game.snap = { score: game.score, totalElapsed: game.totalElapsed,
     totalFinds: game.totalFinds, totalMistakes: game.totalMistakes,
     hintsUsed: game.hintsUsed, bestCombo: game.bestCombo,
@@ -280,6 +302,7 @@ function startScene(index) {
 function startRun(playAll, fromScene, dailySet) {
   if (game.shotMode) {
     game.shotMode = null; game.frozenTime = null; game.dailyDate = null;
+    els.hud.style.visibility = els.controls.style.visibility = '';
     loadPrefs();
   }
   Object.assign(game, { playAll, score: 0, totalElapsed: 0, totalMistakes: 0,
@@ -318,6 +341,7 @@ function buildDifficultySelect() {
   buildPills('difficulty-select',
     Object.entries(DIFFICULTIES).map(([k, r]) => [k, r.label, r.blurb]),
     game.difficulty, 'diff-btn', (key) => {
+      if (isVs()) return; // Versus always plays Classic rules
       game.difficulty = key; game.hintsLeft = diff().hints;
       savePrefs(); buildDifficultySelect(); buildLevelSelect(); updateHud();
     });
@@ -358,15 +382,24 @@ function buildProgressDots() {
 }
 function updateHud() {
   txt('hud-scene-label', `Scene ${game.sceneIndex + 1} · ${diff().label}` +
-    (game.daily ? ' · Daily' : game.playMode === 'race' ? ' · Race' : ''));
+    (game.daily ? ' · Daily' : game.playMode === 'race' ? ' · Race' : isVs() ? ' · Versus' : ''));
   txt('hud-scene-name', currentScene().name);
   txt('hud-found', `${game.found.size} of ${activeIndices().length} found` +
     ` · ${remainingCount()} remain`);
   txt('hud-score', game.score);
+  const vsHud = isVs() && game.mode !== 'title';
+  txt('hud-score-label', vsHud ? 'P1 WASD+F' : 'Score');
+  txt('hud-combo-label', vsHud ? 'P2 Arrows+Enter' : 'Combo');
+  els['hud-score-chip'].classList.toggle('hud-p1', vsHud);
+  els['hud-combo-chip'].classList.toggle('hud-p2', vsHud);
   txt('hud-time-label', diff().countdown ? 'Bonus time' : 'Time');
   updateTimeHud();
   const combo = comboMult();
   txt('hud-combo', '×' + combo);
+  if (vsHud) {
+    txt('hud-score', `${game.vs.score[0]} · ${game.vs.finds[0]}`);
+    txt('hud-combo', `${game.vs.score[1]} · ${game.vs.finds[1]}`);
+  }
   if (combo > game.lastCombo && !game.shotMode) {
     const chip = els['hud-combo-chip'];
     chip.classList.remove('pulse'); void chip.offsetWidth;
@@ -386,7 +419,7 @@ function updateHud() {
   updateRaceBar();
 }
 
-function markAt(panel, x, y) {
+function markAt(panel, x, y, player = 0) {
   if (game.mode !== 'playing') return;
   const diffs = currentScene().differences;
   const active = activeIndices();
@@ -401,8 +434,10 @@ function markAt(panel, x, y) {
 
   if (best >= 0) {
     game.found.add(best); game.foundAt.set(best, game.sceneTime);
+    if (isVs()) { game.vs.owner[best] = player; game.vs.finds[player] += 1; }
     const combo = comboMult();
-    game.streak += 1; game.totalFinds += 1;
+    if (!isVs()) game.streak += 1;
+    game.totalFinds += 1; bumpLife('f', 'c');
     const journaled = !game.shotMode &&
       albumRecord(game.album, currentScene().id, best);
     if (journaled) savePrefs();
@@ -411,14 +446,18 @@ function markAt(panel, x, y) {
     if (albumCount(game.album) >= 30) award('album30');
     if (albumCount(game.album) >= 60) award('album60');
     game.bestCombo = Math.max(game.bestCombo, comboMult());
-    const points = Math.round(FIND_POINTS * combo * diff().mult);
-    game.score += points; playFindSound(game.streak);
+    const points = isVs() ? FIND_POINTS : Math.round(FIND_POINTS * combo * diff().mult);
+    if (isVs()) game.vs.score[player] += points; else game.score += points;
+    playFindSound(game.streak);
     spawnSparkles(panel, diffs[best].x, diffs[best].y);
-    game.floaters.push({ panel, x: diffs[best].x,
-      y: diffs[best].y - diffs[best].r - 6, text: '+' + points,
-      at: game.sceneTime, colour: '#ffd166' });
+    const col = isVs() ? PCOL[player] : '#ffd166';
+    for (const p of [0, 1]) game.rings.push({ panel: p, x: diffs[best].x, y: diffs[best].y, at: game.sceneTime, colour: col });
+    game.floaters.push({ panel, x: diffs[best].x, y: diffs[best].y - diffs[best].r - 6,
+      text: (isVs() ? `P${player + 1} +` : '+') + points, at: game.sceneTime, colour: col });
     buildProgressDots();
     if (remainingCount() === 0) completeScene();
+    else if (isVs()) setStatus(`<strong>P${player + 1} found!</strong> ${diffs[best].label} · ` +
+      `<strong>P1 ${game.vs.finds[0]}–P2 ${game.vs.finds[1]}</strong> · ${remainingCount()} left.`);
     else setStatus(`<strong>Found!</strong> ${diffs[best].label}` +
       (combo > 1 ? ` <strong>Combo ×${combo}!</strong>` : '') +
       (journaled ? ` Album ${albumText()}.` : '') +
@@ -434,14 +473,16 @@ function markAt(panel, x, y) {
         `<strong>${remainingCount()} remain.</strong>`);
       return;
     }
-    game.mistakes += 1; game.totalMistakes += 1; game.streak = 0;
-    game.score = Math.max(0, game.score - diff().penalty);
+    game.mistakes += 1; game.totalMistakes += 1; game.streak = 0; bumpLife('c');
+    if (isVs()) {
+      game.vs.score[player] = Math.max(0, game.vs.score[player] - diff().penalty);
+    } else game.score = Math.max(0, game.score - diff().penalty);
     game.shake = 1;
     game.mistakeMarks.push({ panel, x, y, at: game.sceneTime });
-    game.floaters.push({ panel, x, y: y - 18, text: '−' + diff().penalty,
-      at: game.sceneTime, colour: '#ff9d9d' });
+    game.floaters.push({ panel, x, y: y - 18, text: (isVs() ? `P${player + 1} −` : '−') + diff().penalty,
+      at: game.sceneTime, colour: isVs() ? PCOL[player] : '#ff9d9d' });
     playMistakeSound();
-    setStatus(`Not there — the twins agree there. <strong>−${diff().penalty} points.</strong>`);
+    setStatus(`${isVs() ? `P${player + 1}: not` : 'Not'} there. <strong>−${diff().penalty} points.</strong>`);
   }
   updateHud();
 }
@@ -453,10 +494,10 @@ function useHint() {
   const rng = makeRng((Date.now() % 100000) + game.found.size * 131);
   const pick = unfound[Math.floor(rng() * unfound.length)];
   game.hintsLeft -= 1; game.hintsUsed += 1;
-  game.score = Math.max(0, game.score - diff().hintCost);
+  if (!isVs()) game.score = Math.max(0, game.score - diff().hintCost);
   game.hintRing = { index: pick, until: game.sceneTime + 2.4 };
   playHintSound();
-  setStatus(`A lantern glows near a hiding place… <strong>−${diff().hintCost} points.</strong>`);
+  setStatus(isVs() ? 'Shared hint — a lantern glows…' : `A lantern glows… <strong>−${diff().hintCost} points.</strong>`);
   updateHud();
 }
 
@@ -485,11 +526,41 @@ function showWin() {
     ['win-stat-combo', '×' + game.bestCombo],
     ['win-stat-difficulty', diff().label], ['win-stat-hints', game.hintsUsed],
   ]) txt(id, value);
+  game.winStars = totalStars; txt('btn-share', 'Share result');
+  els['btn-share'].classList.toggle('hidden', !!game.shotMode);
   hideOverlays(); show('overlay-win');
   setStatus(`<strong>${GUIDE_NAME}:</strong> Journey complete — album ${albumText()}.`);
 }
 
+async function shareResult() {
+  const text = `Lumi's Twin Lanterns — all six lanterns lit! Score ` +
+    `${game.score} · ${game.winStars || 0}/${3 * SCENES.length} stars · ` +
+    `${accuracyPct(game.totalFinds, game.totalMistakes)}% accuracy · ` +
+    `${formatTime(game.totalElapsed)} · Album ${albumText()}.`;
+  try { await navigator.clipboard.writeText(text); } catch (err) {
+    const area = document.createElement('textarea');
+    area.value = text; document.body.appendChild(area); area.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    area.remove();
+  }
+  txt('btn-share', 'Copied!');
+  setTimeout(() => txt('btn-share', 'Share result'), 2000);
+}
+function finishVersus() {
+  const [a, b] = game.vs.finds, [sa, sb] = game.vs.score;
+  const w = a !== b ? (a > b ? 0 : 1) : sa !== sb ? (sa > sb ? 0 : 1) : -1;
+  if (w >= 0) bumpLife('v');
+  if (game.daily) { game.dailyDone.add(todayStr()); savePrefs();
+    if (dailyStreak() >= 3) award('streak3'); }
+  game.mode = 'levelDone'; spawnConfetti(160); playLevelCompleteSound();
+  txt('vs-title', w < 0 ? 'A perfect draw!' : `Player ${w + 1} wins ${a}–${b}!`);
+  txt('vs-detail', `P1 ${a} finds · ${sa} pts — P2 ${b} finds · ${sb} pts · ${formatTime(game.elapsed)}`);
+  hideOverlays(); show('overlay-vs'); updateHud();
+  setStatus(w < 0 ? '<strong>Draw!</strong> Rematch?' : `<strong>Player ${w + 1} wins!</strong> Rematch?`);
+}
 function completeScene() {
+  bumpLife('s');
+  if (isVs()) { finishVersus(); return; }
   const par = diff().countdown || PAR_SECONDS[game.sceneIndex] || 210;
   let bonus = Math.max(0, Math.round((par - game.elapsed) * 3));
   if (game.playMode === 'race') {
@@ -554,8 +625,8 @@ function togglePause(force) {
 
 function spawnSparkles(panel, x, y) {
   const rng = makeRng(seedFromWord(`sparkle${game.found.size}x${Math.round(x)}`));
-  for (let i = 0; i < 16; i++) {
-    const angle = rng() * Math.PI * 2, speed = randRange(rng, 26, 96);
+  for (let i = 0; i < 22; i++) {
+    const angle = rng() * Math.PI * 2, speed = randRange(rng, 26, 110);
     game.sparkles.push({ panel, x, y, vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed - 34, at: game.sceneTime,
       colour: randPick(rng, ['#ffd166', '#ffb84d', '#fff3d0', '#ff8fa3']) });
@@ -668,6 +739,12 @@ function drawPanel(panel, shakeX, t) {
       spark.y + spark.vy * age + 130 * age * age,
       6.5 * (1 - age / 0.8) + 1.5, spark.colour, 1 - age / 0.8);
   }
+  for (const ring of game.rings) {
+    if (ring.panel !== panel) continue;
+    const age = game.sceneTime - ring.at; if (age > 0.55) continue;
+    ctx.save(); ctx.globalAlpha = 1 - age / 0.55; ctx.strokeStyle = ring.colour; ctx.lineWidth = 4 - age * 6;
+    ctx.beginPath(); ctx.arc(ring.x, ring.y, 10 + age * 95, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
   for (const floater of game.floaters) {
     if (floater.panel !== panel) continue;
     const age = game.sceneTime - floater.at;
@@ -686,9 +763,10 @@ function drawPanel(panel, shakeX, t) {
       game.hover && game.hover.panel === panel) drawLens(panel, t);
   if (game.mode === 'playing' && game.hover && game.hover.panel === panel)
     drawReticle(game.hover.x, game.hover.y, 17, '#fff3d0d9', 2);
-  if (game.mode === 'playing' && game.crosshair.visible &&
-      game.crosshair.panel === panel)
-    drawReticle(game.crosshair.x, game.crosshair.y, 19, '#7fe8dc', 2.6);
+  if (game.mode === 'playing' && game.crosshair.visible && game.crosshair.panel === panel)
+    drawReticle(game.crosshair.x, game.crosshair.y, 19, isVs() ? PCOL[0] : '#7fe8dc', 2.6);
+  if (isVs() && game.mode === 'playing' && game.cross2.visible && game.cross2.panel === panel)
+    drawReticle(game.cross2.x, game.cross2.y, 19, PCOL[1], 2.6);
   ctx.restore();
   ctx.strokeStyle = '#ffe2ae59'; ctx.lineWidth = 1.6;
   roundRectPath(ctx, x, y, PANEL_W, PANEL_H, 10); ctx.stroke();
@@ -740,7 +818,9 @@ function drawLens(panel, t) { // 2x lens over the hovered panel
 }
 
 function drawFoundMarker(diff, t) {
-  const foundAt = game.foundAt.get(currentScene().differences.indexOf(diff)) || 0;
+  const index = currentScene().differences.indexOf(diff);
+  const foundAt = game.foundAt.get(index) || 0;
+  const main = isVs() && game.vs.owner[index] !== undefined ? PCOL[game.vs.owner[index]] : '#ffb84d';
   const age = game.sceneTime - foundAt;
   const pop = age < 0.45 ? easeOutBack(clamp(age / 0.45, 0, 1)) : 1;
   const breathe = 1 + Math.sin(t * 2.4 + diff.x * 0.02) * 0.02;
@@ -751,8 +831,8 @@ function drawFoundMarker(diff, t) {
     ctx.beginPath(); ctx.arc(diff.x, diff.y, r, 0, Math.PI * 2); ctx.stroke();
   };
   ring(radius + 2, 8, '#2b1a08c7');
-  ctx.shadowColor = '#ffaa3cf2'; ctx.shadowBlur = 14;
-  ring(radius, 4.6, '#ffb84d');
+  ctx.shadowColor = main; ctx.shadowBlur = 14;
+  ring(radius, 4.6, main);
   ctx.shadowBlur = 0;
   ring(Math.max(radius - 6, 8), 2.1, '#fff6e5f2');
   if (game.a11y.shape) diamond(diff.x, diff.y, radius + 9, '#ffffff', 3.4);
@@ -767,10 +847,8 @@ function diamond(x, y, r, colour, w) {
 }
 
 function drawEffects() {
-  for (const [k, life] of [['mistakeMarks', 0.8], ['sparkles', 0.85],
-    ['floaters', 1.2]]) {
+  for (const [k, life] of [['mistakeMarks', 0.8], ['sparkles', 0.85], ['floaters', 1.2], ['rings', 0.6]])
     game[k] = game[k].filter((e) => game.sceneTime - e.at <= life);
-  }
   if (game.hintRing && game.sceneTime > game.hintRing.until) game.hintRing = null;
 }
 
@@ -812,10 +890,9 @@ canvas.addEventListener('pointerleave', () => { game.hover = null; });
 canvas.addEventListener('pointerdown', (event) => {
   audioEnsure(); audioStartAmbient();
   const hit = eventToPanel(event);
-  if (hit) markAt(hit.panel, hit.x, hit.y);
+  if (hit) markAt(hit.panel, hit.x, hit.y, 0); // mouse = P1
 });
-function moveCrosshair(dx, dy) {
-  const cross = game.crosshair;
+function moveCross(cross, dx, dy) {
   cross.visible = true; cross.x += dx;
   cross.y = clamp(cross.y + dy, 8, PANEL_H - 8);
   if (cross.x > PANEL_W - 8) {
@@ -840,10 +917,10 @@ document.addEventListener('keydown', (event) => {
   if (key === 'm') { toggleSound(); return; }
   if (key === 'b') { toggleBlink(); return; }
   if (key === 'l' && game.mode === 'title') { openAlbum(); return; }
+  if (key === 'h' && game.mode === 'title') { openHow(); return; }
   if (key === 'y' && game.mode === 'title') { startDaily(); return; }
-  if (key === 'escape' && !els['overlay-album'].classList.contains('hidden')) {
-    closeAlbum(); return;
-  }
+  if (key === 'escape' && !els['overlay-how'].classList.contains('hidden')) { closeHow(); return; }
+  if (key === 'escape' && !els['overlay-album'].classList.contains('hidden')) { closeAlbum(); return; }
   if (key === 'z') { toggleMagnifier(); return; }
   if (key === 'p' || key === 'escape') {
     if (game.mode === 'playing' || game.mode === 'paused') togglePause();
@@ -854,13 +931,14 @@ document.addEventListener('keydown', (event) => {
   }
   if (game.mode !== 'playing') return;
   const step = event.shiftKey ? 42 : 15;
-  if (key === 'arrowleft' || key === 'a') moveCrosshair(-step, 0);
-  else if (key === 'arrowright' || key === 'd') moveCrosshair(step, 0);
-  else if (key === 'arrowup' || key === 'w') moveCrosshair(0, -step);
-  else if (key === 'arrowdown' || key === 's') moveCrosshair(0, step);
+  const dir = { a: [-1, 0, 0], d: [1, 0, 0], w: [0, -1, 0], s: [0, 1, 0],
+    arrowleft: [-1, 0, 1], arrowright: [1, 0, 1], arrowup: [0, -1, 1], arrowdown: [0, 1, 1] }[key];
+  if (dir) moveCross(isVs() && dir[2] ? game.cross2 : game.crosshair, dir[0] * step, dir[1] * step);
+  else if (key === 'f' && isVs()) markAt(game.crosshair.panel, game.crosshair.x, game.crosshair.y, 0);
+  else if (key === 'enter' && isVs()) markAt(game.cross2.panel, game.cross2.x, game.cross2.y, 1);
   else if (key === 'enter' || key === ' ') {
     game.crosshair.visible = true;
-    markAt(game.crosshair.panel, game.crosshair.x, game.crosshair.y);
+    markAt(game.crosshair.panel, game.crosshair.x, game.crosshair.y, 0);
   } else if (key === 'h') useHint();
 });
 function restartScene() {
@@ -901,8 +979,11 @@ function wireButtons() {
     ['btn-resume', () => togglePause()], ['btn-pause-restart', restartScene],
     ['btn-pause-menu', showTitle], ['btn-level-menu', showTitle],
     ['btn-win-again', () => startRun(true, 0)], ['btn-win-menu', showTitle],
+    ['btn-share', shareResult],
     ['btn-album', openAlbum], ['btn-album-close', closeAlbum],
     ['btn-lose-retry', restartScene], ['btn-lose-menu', showTitle],
+    ['btn-how', openHow], ['btn-how-close', closeHow], ['btn-vs-menu', showTitle],
+    ['btn-vs-rematch', () => startScene(game.sceneIndex)],
   ]) click(id, fn);
   click('btn-next-level', () => {
     if (game.daily) { showTitle(); return; }
@@ -919,7 +1000,7 @@ function wireButtons() {
 function setupShotMode(shot) {
   Object.assign(game, { shotMode: shot, frozenTime: 12.5, sceneTime: 12.5,
     difficulty: 'classic', best: {}, daily: false, dailySet: null,
-    dailyDate: '2026-12-17', a11y: shot === 'cover' ? { shape: true } : {},
+    dailyDate: '2026-12-17', a11y: {},
     badges: new Set(BADGES.slice(0, 5).map((b) => b[0])),
     dailyDone: new Set(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']),
     stars: SCENES.map((scene, i) => [3, 2, 3, 2, 3, 2][i] || 0) });
@@ -927,7 +1008,7 @@ function setupShotMode(shot) {
   SCENES.forEach((scene, i) => {
     game.best[bestKey(scene)] = [96, 121, 143, 108, 132, 117][i] || 120;
   });
-  game.playMode = (shot === 'scene5' || shot === 'win') ? 'race' : 'journey';
+  game.playMode = shot === 'title' ? 'journey' : 'race';
   game.raceWins = shot === 'win' ? 6 : 0; game.album = new Set();
   let journalLeft = { title: 37, cover: 41, scene5: 48, win: 60 }[shot] || 0;
   for (const scene of SCENES) {
@@ -935,15 +1016,21 @@ function setupShotMode(shot) {
       if (journalLeft-- > 0) game.album.add(`${scene.id}:${i}`);
     });
   }
-  if (shot === 'title') { showTitle(); return; }
+  if (shot === 'title') {
+    showTitle();
+    els.hud.style.visibility = els.controls.style.visibility = 'hidden';
+    const pill = els['difficulty-select'].querySelector('.selected');
+    if (pill) { pill.classList.remove('selected'); pill.style.borderColor = '#ffd166'; }
+    return;
+  }
   const midGame = {
-    cover: { scene: 3, found: [0, 2, 4, 8], score: 4675, elapsed: 83,
+    cover: { scene: 3, found: [0, 2, 4, 6, 8], score: 4675, elapsed: 83,
       streak: 4, mistakes: 1, hover: { panel: 1, x: 502, y: 90 },
-      lens: true, blink: true,
+      blink: true, rival: 4,
       status: `<strong>${GUIDE_NAME}:</strong> Blink Compare ghosts the ` +
-        'original over its twin. <strong>Combo ×3! 6 remain.</strong>' },
-    scene5: { scene: 4, found: [1, 2, 6, 9], score: 500, elapsed: 91,
-      streak: 4, mistakes: 2, hover: { panel: 0, x: 380, y: 280 }, rival: 3,
+        'original over its twin. <strong>Combo ×3! 5 remain.</strong>' },
+    scene5: { scene: 4, found: [1, 2, 6, 9], score: 3200, elapsed: 91,
+      streak: 4, mistakes: 1, hover: { panel: 0, x: 380, y: 280 }, rival: 3,
       status: `<strong>Race:</strong> You 4 · ${RIVAL_NAME} 3. ` +
         `${GUIDE_NAME} whispers, “Blink before the snow settles.”` },
   }[shot];
@@ -986,7 +1073,10 @@ function frame(now) {
   if (!game.shotMode) {
     if (game.mode !== 'paused') game.sceneTime += dt;
     if (game.mode === 'playing') {
-      game.elapsed += dt; game.totalElapsed += dt;
+      game.elapsed += dt; game.totalElapsed += dt; life.t += dt;
+      if ((game.lifeTick = (game.lifeTick || 0) + dt) >= 5) {
+        game.lifeTick = 0; saveLife();
+      }
       if (game.playMode === 'race') {
         game.rivalTimer += dt;
         while (game.rivalTimer >= game.rivalNext &&
@@ -1025,7 +1115,7 @@ function init() {
   const shot = new URLSearchParams(window.location.search).get('shot');
   if (shot && ['cover', 'title', 'scene5', 'win'].includes(shot)) {
     setupShotMode(shot);
-  } else showTitle();
+  } else { showTitle(); try { if (!lsGet('seen-how')) openHow(); } catch (err) {} }
   requestAnimationFrame(frame);
 }
 

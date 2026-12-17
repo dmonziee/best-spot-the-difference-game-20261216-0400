@@ -17,10 +17,10 @@ for(const u of[.25,.75])stL(c,x+w*u,y,x+w*u,y+h,5,'rgba(60,35,20,.8)');
 stR(c,x+w/2-11,y-5,22,7,3,'#5a3a22');fillCircle(c,x+w/2,y+h/2,4,'#e8c96a');}
 function paintNightStation(ctx,variant,t){
 const B=variant===1,c=ctx,R=stR,L=stL,T=stT,F=fillCircle,E=fillEllipse,G=glowWash,P=stPoly,X=stBox,W=stWheel,K=stCase;
-c.fillStyle=vGrad(c,0,444,[[0,'#101636'],[.55,'#2c386e'],[1,'#2a2438']]);c.fillRect(0,0,592,444);
+gradRect(c,0,0,592,444,[[0,'#101636'],[.55,'#2c386e'],[1,'#2a2438']]);
 starField(c,11,110,{x:6,y:6,w:580,h:170},t);G(c,538,44,58,'#f5e6b8',.35);drawMoon(c,538,44,21);
 P(c,[0,158,0,140,80,140,105,124,170,124,200,142,300,142,330,128,430,128,460,144,592,144,592,158],'#1c2148');
-c.fillStyle='#3a3157';c.fillRect(0,150,592,190);c.strokeStyle='rgba(20,16,40,.35)';c.lineWidth=1;
+fillRect(c,0,150,592,190,'#3a3157');c.strokeStyle='rgba(20,16,40,.35)';c.lineWidth=1;
 for(let y=158;y<335;y+=13){c.beginPath();c.moveTo(0,y);c.lineTo(592,y);c.stroke();}
 for(const wx of[118,392,452]){R(c,wx-16,152,32,44,16,'#ffca7a');X(c,wx-16,152,32,44,16,'#241c3e',3);
 L(c,wx,154,wx,196,2,'#241c3e');}
@@ -50,7 +50,7 @@ L(c,300,84,300+Math.sin(hr)*14,84-Math.cos(hr)*14,4.5,'#2a1d2e');
 L(c,300,84,300+Math.sin(mn)*21,84-Math.cos(mn)*21,3,'#2a1d2e');
 L(c,300,84,300+Math.sin(sc)*23,84-Math.cos(sc)*23,1.4,'#c84a3a');F(c,300,84,3.5,stGd);
 L(c,505,32,505,46,3,stIn);F(c,505,68,24,stCr);F(c,505,68,21,'#7a2436');T(c,B?'3':'2',505,70,27,'#fff3d6',0,2);
-c.fillStyle='#241f33';c.fillRect(0,322,592,22);for(let x=4;x<592;x+=26)c.fillRect(x,330,16,6);
+fillRect(c,0,322,592,22,'#241f33');for(let x=4;x<592;x+=26)c.fillRect(x,330,16,6);
 L(c,0,330,592,330,3,'#9aa2c4');L(c,0,340,592,340,3,'#6a7298');
 for(const car of[[-18,150],[140,152]]){const x=car[0],w=car[1];R(c,x,196,w,16,8,'#232038');
 R(c,x,208,w,96,8,'#5e2a44');R(c,x,208,w,30,8,'rgba(255,190,150,.18)');
@@ -60,8 +60,7 @@ R(c,292,182,70,14,7,stDk);R(c,298,194,58,116,6,'#1f4a44');R(c,308,204,38,42,6,st
 F(c,327,228,9,'#3a2c3a');E(c,327,246,13,10,'#3a2c3a');X(c,308,204,38,42,6,stGd,3);
 F(c,327,276,15,'#7a2436');T(c,'7',327,277,17,stCr,0,2);
 R(c,352,208,158,62,26,'#24554e');
-c.fillStyle=vGrad(c,208,270,[[0,'rgba(255,220,170,.35)'],[1,'rgba(0,0,0,.35)']]);
-roundRectPath(c,352,208,158,62,26);c.fill();
+fillPath(c,vGrad(c,208,270,[[0,'rgba(255,220,170,.35)'],[1,'rgba(0,0,0,.35)']]),()=>roundRectPath(c,352,208,158,62,26));
 L(c,360,240,502,240,11,B?'#2a9ab8':'#e0aa3a');
 for(let i=0;i<9;i++)F(c,368+i*16,222,2,stGd);
 for(const bx of[392,436,478])L(c,bx,210,bx,268,4,'rgba(200,162,74,.85)');
@@ -81,8 +80,8 @@ L(c,558,128,558,342,7,'#1c2148');L(c,558,140,524,140,5,'#1c2148');
 R(c,544,136,28,50,6,'#17142e');X(c,544,136,28,50,6,'#8d94b8',2);
 G(c,558,B?150:172,26,B?'#ff5a4a':'#4ae08a',.4+Math.sin(t*3)*.14);
 F(c,558,150,8,B?'#ff5a4a':'#4a2430');F(c,558,172,8,B?'#1e3a2c':'#4ae08a');
-c.fillStyle=vGrad(c,342,444,[[0,'#6a5f7a'],[1,'#3d3652']]);c.fillRect(0,342,592,102);
-c.fillStyle='#e8e0cc';c.fillRect(0,342,592,7);c.fillStyle='#e0aa3a';c.fillRect(0,354,592,4);
+gradRect(c,0,342,592,102,[[0,'#6a5f7a'],[1,'#3d3652']]);
+fillRect(c,0,342,592,7,'#e8e0cc');fillRect(c,0,354,592,4,'#e0aa3a');
 c.strokeStyle='rgba(20,16,36,.4)';c.lineWidth=2;
 for(let i=0;i<=12;i++){c.beginPath();c.moveTo(i*52,360);c.lineTo(i*66-40,444);c.stroke();}
 for(const y of[378,402,428]){c.beginPath();c.moveTo(0,y);c.lineTo(592,y);c.stroke();}
@@ -101,15 +100,11 @@ drawBird(c,66,424,1,'#789','#ccd','#569');drawBird(c,352,430,1,'#89a','#ede','#6
 for(let i=0;i<5;i++){const u=(t*.05+i/5)%1;E(c,u*660-40,366+Math.sin(i*7)*12,74,13,'rgba(230,235,250,.10)');}
 }
 const SCENE_STATION={id:'night-station',name:'Night Train Station',
-tagline:'The Moonvale express is boarding tonight.',paint:paintNightStation,differences:[
-{x:105,y:68,r:48,label:'The station sign lost its L.'},
-{x:300,y:84,r:36,label:'The clock jumped an hour.'},
-{x:505,y:68,r:32,label:'The platform became number three.'},
-{x:558,y:161,r:30,label:'The signal turned red.'},
-{x:502,y:228,r:46,label:'The headlamp went dark.'},
-{x:408,y:240,r:36,label:'The boiler stripe turned blue.'},
-{x:162,y:238,r:34,label:'A passenger vanished from the window.'},
-{x:52,y:175,r:36,label:'The poster sun became a moon.'},
-{x:182,y:338,r:40,label:'The cat left the suitcases.'},
-{x:455,y:394,r:38,label:'A newspaper appeared on the bench.'}]};
+tagline:'The Moonvale express is boarding tonight.',paint:paintNightStation,differences:diffList([
+[105,68,48,'The station sign lost its L.'],[300,84,36,'The clock jumped an hour.'],
+[505,68,32,'The platform became number three.'],[558,161,30,'The signal turned red.'],
+[502,228,46,'The headlamp went dark.'],[408,240,36,'The boiler stripe turned blue.'],
+[162,238,34,'A passenger vanished from the window.'],[52,175,36,'The poster sun became a moon.'],
+[182,338,40,'The cat left the suitcases.'],
+[455,394,38,'A newspaper appeared on the bench.']])};
 SCENES.push(SCENE_STATION);

@@ -40,8 +40,8 @@ cbF(c,x+s*6,y-14,6.5,'#fff6df');cbF(c,x+s*6,y-14,3,'#1c140c');}
 cbP(c,[x-3,y-8,x+3,y-8,x,y-3],'#e8a13a');}
 function paintSnowyCabin(ctx,variant,t){
 const c=ctx,B=variant===1;
-c.fillStyle=vGrad(c,0,444,[[0,'#06182f'],[.45,'#0e3a52'],[.72,'#8fb4c0'],[1,'#eaf6ff']]);
-c.fillRect(0,0,PANEL_W,PANEL_H);starField(c,7101,140,{x:0,y:0,w:592,h:255},t);cbA(c,t,B);
+gradRect(c,0,0,PANEL_W,PANEL_H,[[0,'#06182f'],[.45,'#0e3a52'],[.72,'#8fb4c0'],[1,'#eaf6ff']]);
+starField(c,7101,140,{x:0,y:0,w:592,h:255},t);cbA(c,t,B);
 cbG(c,508,60,74,'#cfe8ff',.32);const mr=B?21:31;cbF(c,508,60,mr,'#f7ecd0');
 for(const[dx,dy,r]of[[-.35,-.2,.16],[.3,.35,.12],[.45,-.4,.09]])cbF(c,508+dx*mr,60+dy*mr,r*mr,'#e3d3ae');
 cbP(c,[-10,308,70,205,128,258,196,178,268,262,338,196,420,272,486,214,602,308],'#274b66');
@@ -50,8 +50,7 @@ cbP(c,[x-18,y+22,x,y,x+20,y+24,x+8,y+18,x,y+28,x-8,y+17],'#e8f4fc');
 cbP(c,[-10,316,92,246,176,300,300,238,418,302,502,252,602,316],'#1a3a50');
 const rngF=cbM(4242);
 for(let x=6;x<596;x+=26)cbT(c,x+cbQ(rngF,-6,6),314,cbQ(rngF,52,104),x%52<26?'#123c46':'#0e3342');
-c.fillStyle=vGrad(c,296,444,[[0,'#dceef9'],[.4,'#eef7fe'],[1,'#c9e2f4']]);
-c.fillRect(0,304,592,140);cbE(c,296,304,330,17,'#e2f0fa');
+fillRect(c,0,304,592,140,vGrad(c,296,444,[[0,'#dceef9'],[.4,'#eef7fe'],[1,'#c9e2f4']]));cbE(c,296,304,330,17,'#e2f0fa');
 cbE(c,96,348,110,17,'#ffffff8c');
 cbE(c,365,412,98,25,'#8fc6de');cbE(c,365,410,90,21,'#bfe6f4');
 if(B){cbE(c,365,411,21,7.5,'#ee782deb',-.18);cbP(c,[384,405,397,398,396,414],'#ee782deb');
@@ -60,7 +59,7 @@ const rngC=cbM(918);
 for(let i=0;i<9;i++){const a=rngC()*6.28,r1=cbQ(rngC,8,30),r2=r1+cbQ(rngC,18,48);
 cbL(c,365+Math.cos(a)*r1,411+Math.sin(a)*r1*.26,365+Math.cos(a)*r2,411+Math.sin(a)*r2*.26,1.4,'#ffffffd9');}
 for(let i=0;i<10;i++){const u=i/9;cbE(c,262-118*u*u+(i%2?7:-7),362+76*u,5,8,'#78a0c28c',.5-u*.5);}
-for(const fx of[8,44,80,116,540,572]){c.fillStyle='#5a4030';c.fillRect(fx,326,6,30);cbR(c,fx-2,322,10,6,3,cbSn);}
+for(const fx of[8,44,80,116,540,572]){fillRect(c,fx,326,6,30,'#5a4030');cbR(c,fx-2,322,10,6,3,cbSn);}
 cbL(c,2,338,132,334,4,'#6b4c34');
 cbT(c,70,342,258,'#0f3d3a');cbT(c,564,354,242,'#0d383c');
 cbL(c,66,186,122,176,6,'#4a3220');cbE(c,96,176,30,4,'#eef8ffd9');if(!B)cbO(c,96,143);
@@ -103,7 +102,7 @@ cbF(c,472,309,4,'#ff96a0a6');cbF(c,500,309,4,'#ff96a0a6');
 c.strokeStyle='#26313c';c.lineWidth=2;c.beginPath();c.arc(486,306,8,.5,2.2);c.stroke();
 if(!B)cbP(c,[500,301,530,307,500,311],'#f07d1e');
 cbR(c,464,284,44,7,3,'#26313c');cbR(c,472,258,28,28,4,'#2e3a46');
-c.fillStyle='#d92332';c.fillRect(472,276,28,6);cbE(c,486,258,15,4,cbSn);
+fillRect(c,472,276,28,6,'#d92332');cbE(c,486,258,15,4,cbSn);
 cbE(c,112,416,58,8,cbSh);
 c.strokeStyle='#6e4729';c.lineWidth=5;c.lineCap='round';c.beginPath();
 c.moveTo(58,410);c.lineTo(152,410);c.quadraticCurveTo(170,408,168,394);c.stroke();
@@ -111,10 +110,9 @@ for(const x of[76,104,132])cbL(c,x,396,x,410,5,'#6e4729');
 for(let i=0;i<3;i++)cbR(c,66,380+i*7,88,6,3,B?(i===1?'#1f8a94':'#27a3ad'):(i===1?'#c62f3b':'#dc4453'));
 cbR(c,60,378,98,5,2,cbSn);cbR(c,112,356,30,27,3,'#2e6b8a');
 cbL(c,127,356,127,383,5,'#ffd166');cbL(c,112,369,142,369,5,'#ffd166');
-c.fillStyle='#5a4030';c.fillRect(58,300,8,68);
+fillRect(c,58,300,8,68,'#5a4030');
 cbP(c,[16,290,102,290,116,303,102,316,16,316],'#7c5233');cbP(c,[16,290,102,290,108,296,16,296],cbSn);
-c.fillStyle='#fff3d6';c.font='bold 15px Verdana,sans-serif';c.textAlign='center';c.textBaseline='middle';
-c.fillText(B?'SORTH':'NORTH',60,307);
+textAt(c,B?'SORTH':'NORTH',60,307,'bold 15px Verdana,sans-serif','#fff3d6');
 const rngS=cbM(2024);
 for(let i=0;i<46;i++)drawSparkle(c,rngS()*592,312+rngS()*126,3.2,'#fff',.25+.55*Math.abs(cbSi(t*1.8+rngS()*6.28)));
 const rngN=cbM(777);
@@ -123,15 +121,11 @@ c.globalAlpha=.45+r*.18;cbF(c,x0+cbSi(t*.9+ph)*9,(y0+t*sp)%444,r,'#fff');}
 c.globalAlpha=1;
 }
 const SCENE_CABIN={id:'snowy-cabin',name:'Snowy Cabin',tagline:'Aurora over a lamplit cabin.',
-paint:paintSnowyCabin,differences:[
-{x:166,y:52,r:38,label:'The aurora band turned violet.'},
-{x:508,y:60,r:36,label:'The moon shrank.'},
-{x:96,y:143,r:34,label:'The owl vanished.'},
-{x:260,y:304,r:32,label:'The wreath bow turned blue.'},
-{x:339,y:285,r:34,label:'The right window went dark.'},
-{x:418,y:318,r:34,label:'The top firewood row vanished.'},
-{x:62,y:303,r:34,label:'The sign letter changed to S.'},
-{x:110,y:392,r:38,label:'The sled was repainted teal.'},
-{x:365,y:410,r:36,label:'A fish appeared under the ice.'},
-{x:514,y:306,r:30,label:'The snowman lost his carrot nose.'}]};
+paint:paintSnowyCabin,differences:diffList([
+[166,52,38,'The aurora band turned violet.'],[508,60,36,'The moon shrank.'],
+[96,143,34,'The owl vanished.'],[260,304,32,'The wreath bow turned blue.'],
+[339,285,34,'The right window went dark.'],[418,318,34,'The top firewood row vanished.'],
+[62,303,34,'The sign letter changed to S.'],[110,392,38,'The sled was repainted teal.'],
+[365,410,36,'A fish appeared under the ice.'],
+[514,306,30,'The snowman lost his carrot nose.']])};
 SCENES.push(SCENE_CABIN);
